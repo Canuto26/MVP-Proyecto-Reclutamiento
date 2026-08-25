@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { FormPanel, FormBrand } from '../../components/layout/FormPanel.jsx'
 import { RoleOption } from '../../components/auth/RoleOption.jsx'
 
@@ -23,6 +24,11 @@ export function RolePage() {
               title="Soy reclutador o empresa"
               description="Cuenta ligera para explorar candidatos verificados cuando estén disponibles."
             />
+          </div>
+          <div className="form-panel__footer">
+            <p className="hint">
+              ¿Ya tienes cuenta? <Link to="/login">Iniciar sesión</Link>
+            </p>
           </div>
         </FormPanel>
       </div>
