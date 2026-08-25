@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Apto — Registro aspirante</title>
+  <link rel="stylesheet" href="../../css/prototype.css" />
+</head>
+<body>
+  <main class="page page--center">
+    <div class="form-panel form-panel--wide animate-in">
+      <p class="screen-tag">A3a · Registro aspirante</p>
+      <a class="form-panel__brand" href="a0-landing.html">Apto<span>.</span></a>
+      <h1 class="form-panel__title">Crea tu cuenta</h1>
+      <p class="form-panel__lead muted">Datos mínimos para empezar. El perfil profesional viene después.</p>
+      <form class="stack" action="a5-home-aspirante.html">
+        <div class="field">
+          <label class="field__label" for="nombre">Nombre completo</label>
+          <input class="input" id="nombre" type="text" placeholder="William Steven Villamil" required />
+        </div>
+        <div class="field">
+          <label class="field__label" for="email">Correo electrónico</label>
+          <input class="input" id="email" type="email" placeholder="tu@correo.com" required />
+        </div>
+        <div class="field-grid field-grid--2">
+          <div class="field">
+            <label class="field__label" for="pass">Contraseña</label>
+            <input class="input" id="pass" type="password" placeholder="Mín. 8 caracteres" required />
+          </div>
+          <div class="field">
+            <label class="field__label" for="pass2">Confirmar contraseña</label>
+            <input class="input" id="pass2" type="password" required />
+          </div>
+        </div>
+        <div class="field-grid field-grid--2">
+          <div class="field">
+            <label class="field__label" for="condicion">Condición académica</label>
+            <select class="input select" id="condicion" required>
+              <option value="">Selecciona</option>
+              <option>Estudiante</option>
+              <option>Egresado</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field__label" for="programa">Programa</label>
+            <input class="input" id="programa" type="text" value="Ingeniería de Sistemas — Ubaté" readonly />
+          </div>
+        </div>
+        <label class="checkbox">
+          <input type="checkbox" required />
+          <span>He leído y acepto el <a href="#">aviso de privacidad</a> y el tratamiento de datos del piloto.</span>
+        </label>
+        <a class="btn btn--primary btn--block" href="a5-home-aspirante.html">Crear cuenta</a>
+      </form>
+      <div class="form-panel__footer">
+        <p class="hint">¿Ya tienes cuenta? <a href="a1-login.html">Iniciar sesión</a></p>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

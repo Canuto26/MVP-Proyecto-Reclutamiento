@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Apto — Verificación interna</title>
+  <link rel="stylesheet" href="../../css/prototype.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="shell__top">
+      <a class="shell__brand" href="../auth/a0-landing.html">Apto<span>.</span></a>
+      <a class="btn btn--ghost" href="k2-fuentes.html">Volver</a>
+    </header>
+    <main class="shell__main shell__main--narrow animate-in">
+      <p class="screen-tag">K4 · Fallback interno</p>
+      <h1>Verificación interna</h1>
+      <p class="muted">No pudimos usar LinkedIn/GitHub. Continúa con verificación interna usando tus evidencias.</p>
+
+      <div class="status-panel status-panel--warn" style="margin:var(--space-5) 0">
+        <p class="hint" style="margin-bottom:var(--space-3)">Evidencias del perfil</p>
+        <ul class="checklist">
+          <li><span>Experiencia · Práctica frontend</span><span class="ok">Cargada</span></li>
+          <li><span>Certificación · Fundamentos de redes</span><span class="ok">Cargada</span></li>
+          <li><span>Portafolio / enlaces</span><span class="pending">Opcional</span></li>
+        </ul>
+      </div>
+
+      <form class="stack">
+        <label class="checkbox">
+          <input type="checkbox" checked />
+          <span>Declaro que la información y evidencias de mi perfil son veraces.</span>
+        </label>
+        <div class="field">
+          <label class="field__label" for="nota">Nota corta <span class="muted">(opcional, máx. 300)</span></label>
+          <textarea class="input input--textarea" id="nota" maxlength="300" placeholder="Contexto adicional para la revisión…"></textarea>
+        </div>
+        <div class="btn-group">
+          <a class="btn btn--primary" href="k3-estado.html">Enviar a revisión interna</a>
+          <a class="btn btn--secondary" href="../perfiles/p2-editor.html">Corregir perfil</a>
+        </div>
+      </form>
+    </main>
+  </div>
+</body>
+</html>

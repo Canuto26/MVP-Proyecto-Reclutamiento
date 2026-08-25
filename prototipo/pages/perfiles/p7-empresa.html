@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Apto — Datos de organización</title>
+  <link rel="stylesheet" href="../../css/prototype.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="shell__top">
+      <a class="shell__brand" href="../auth/a0-landing.html">Apto<span>.</span></a>
+      <nav class="shell__nav">
+        <span class="badge badge--neutral">Reclutador</span>
+        <a class="btn btn--ghost" href="../auth/a6-home-reclutador.html">Inicio</a>
+      </nav>
+    </header>
+    <main class="shell__main shell__main--narrow animate-in">
+      <p class="screen-tag">P7 · Perfil empresa</p>
+      <h1>Datos de tu organización</h1>
+      <p class="muted">Perfil ligero. Sin competencias ni KYC.</p>
+
+      <form class="stack" style="margin-top:var(--space-5)">
+        <div class="field">
+          <label class="field__label" for="contacto">Nombre del contacto</label>
+          <input class="input" id="contacto" value="Ana Gómez" />
+        </div>
+        <div class="field">
+          <label class="field__label" for="empresa">Empresa / iniciativa</label>
+          <input class="input" id="empresa" />
+        </div>
+        <div class="field-grid field-grid--2">
+          <div class="field">
+            <label class="field__label" for="cargo">Cargo</label>
+            <input class="input" id="cargo" />
+          </div>
+          <div class="field">
+            <label class="field__label" for="sector">Tipo</label>
+            <select class="input select" id="sector">
+              <option>Empresa</option>
+              <option>Startup</option>
+              <option>Microempresa</option>
+              <option>Otro</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field__label" for="zona">Municipio / zona</label>
+          <input class="input" id="zona" placeholder="Ubaté" />
+        </div>
+        <div class="field">
+          <label class="field__label" for="web">Sitio web o LinkedIn</label>
+          <input class="input" id="web" type="url" />
+        </div>
+        <div class="field">
+          <label class="field__label" for="desc">Descripción corta</label>
+          <textarea class="input input--textarea" id="desc" maxlength="280"></textarea>
+        </div>
+        <div class="btn-group">
+          <a class="btn btn--primary" href="../auth/a6-home-reclutador.html">Guardar</a>
+          <a class="btn btn--secondary" href="../auth/a6-home-reclutador.html">Cancelar</a>
+        </div>
+      </form>
+    </main>
+  </div>
+</body>
+</html>

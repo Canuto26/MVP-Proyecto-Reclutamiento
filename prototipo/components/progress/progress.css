@@ -1,0 +1,70 @@
+.progress {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.progress__meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.88rem;
+  color: var(--color-muted);
+}
+
+.progress__track {
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--color-bg-deep);
+  overflow: hidden;
+}
+
+.progress__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-accent) 0%, #2d8f64 100%);
+  transition: width 0.4s ease;
+}
+
+.progress__steps {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: var(--space-4);
+}
+
+.progress__step {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-border);
+}
+
+.progress__step.is-active,
+.progress__step.is-done {
+  background: var(--color-accent);
+}
+
+.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.checklist li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--color-ink-soft);
+  padding: 0.35rem 0;
+  border-bottom: 1px solid rgba(197, 208, 202, 0.55);
+}
+
+.checklist .ok {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.checklist .pending {
+  color: var(--color-muted);
+}

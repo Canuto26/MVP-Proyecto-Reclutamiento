@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Apto — Registro reclutador</title>
+  <link rel="stylesheet" href="../../css/prototype.css" />
+</head>
+<body>
+  <main class="page page--center">
+    <div class="form-panel form-panel--wide animate-in">
+      <p class="screen-tag">A3b · Registro reclutador</p>
+      <a class="form-panel__brand" href="a0-landing.html">Apto<span>.</span></a>
+      <h1 class="form-panel__title">Cuenta para reclutadores</h1>
+      <p class="form-panel__lead muted">Auth mínima: solo lo esencial para operar.</p>
+      <form class="stack" action="a6-home-reclutador.html">
+        <div class="field">
+          <label class="field__label" for="contacto">Nombre del contacto</label>
+          <input class="input" id="contacto" type="text" required />
+        </div>
+        <div class="field">
+          <label class="field__label" for="empresa">Nombre de empresa / iniciativa</label>
+          <input class="input" id="empresa" type="text" placeholder="Startup, microempresa…" required />
+        </div>
+        <div class="field">
+          <label class="field__label" for="email">Correo electrónico</label>
+          <input class="input" id="email" type="email" required />
+        </div>
+        <div class="field">
+          <label class="field__label" for="cargo">Cargo <span class="muted">(opcional)</span></label>
+          <input class="input" id="cargo" type="text" />
+        </div>
+        <div class="field-grid field-grid--2">
+          <div class="field">
+            <label class="field__label" for="pass">Contraseña</label>
+            <input class="input" id="pass" type="password" required />
+          </div>
+          <div class="field">
+            <label class="field__label" for="pass2">Confirmar contraseña</label>
+            <input class="input" id="pass2" type="password" required />
+          </div>
+        </div>
+        <label class="checkbox">
+          <input type="checkbox" required />
+          <span>He leído y acepto el <a href="#">aviso de privacidad</a> y el tratamiento de datos del piloto.</span>
+        </label>
+        <a class="btn btn--primary btn--block" href="a6-home-reclutador.html">Crear cuenta</a>
+      </form>
+      <div class="form-panel__footer">
+        <p class="hint">¿Ya tienes cuenta? <a href="a1-login.html">Iniciar sesión</a></p>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

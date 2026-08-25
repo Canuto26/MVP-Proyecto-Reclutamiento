@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Apto — Estado de verificación</title>
+  <link rel="stylesheet" href="../../css/prototype.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="shell__top">
+      <a class="shell__brand" href="../auth/a0-landing.html">Apto<span>.</span></a>
+      <nav class="shell__nav">
+        <span class="badge badge--neutral">Pendiente</span>
+        <a class="btn btn--ghost" href="../perfiles/p2-editor.html">Perfil</a>
+      </nav>
+    </header>
+    <main class="shell__main shell__main--narrow animate-in">
+      <p class="screen-tag">K3 · Estado</p>
+      <h1>Tu solicitud está en proceso</h1>
+      <p class="muted">Puedes seguir editando tu perfil; los cambios pueden afectar el resultado.</p>
+
+      <div class="status-panel" style="margin:var(--space-5) 0">
+        <ol class="timeline">
+          <li class="timeline__item is-done">
+            <span class="timeline__dot" aria-hidden="true"></span>
+            <div>
+              <p class="timeline__title">Solicitado</p>
+              <p class="timeline__meta">Hoy · 10:12</p>
+            </div>
+          </li>
+          <li class="timeline__item is-active">
+            <span class="timeline__dot" aria-hidden="true"></span>
+            <div>
+              <p class="timeline__title">Consultando fuentes</p>
+              <p class="timeline__meta">LinkedIn / GitHub</p>
+            </div>
+          </li>
+          <li class="timeline__item">
+            <span class="timeline__dot" aria-hidden="true"></span>
+            <div>
+              <p class="timeline__title">Aplicando reglas</p>
+              <p class="timeline__meta">Coherencia de perfil y evidencias</p>
+            </div>
+          </li>
+          <li class="timeline__item">
+            <span class="timeline__dot" aria-hidden="true"></span>
+            <div>
+              <p class="timeline__title">Resultado</p>
+              <p class="timeline__meta">Pendiente</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="banner">
+        <p>¿Falló la consulta externa? <a href="k4-fallback.html">Continuar con verificación interna</a></p>
+      </div>
+
+      <div class="btn-group">
+        <a class="btn btn--primary" href="k5-resultado-verificado.html">Actualizar estado (demo → verificado)</a>
+        <a class="btn btn--secondary" href="k5-resultado-rechazado.html">Demo → rechazado</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

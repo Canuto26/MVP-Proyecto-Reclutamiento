@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Apto — Login</title>
+  <link rel="stylesheet" href="../../css/prototype.css" />
+</head>
+<body>
+  <main class="page page--center">
+    <div class="form-panel animate-in">
+      <p class="screen-tag">A1 · Login</p>
+      <a class="form-panel__brand" href="a0-landing.html">Apto<span>.</span></a>
+      <h1 class="form-panel__title">Iniciar sesión</h1>
+      <p class="form-panel__lead muted">Ingresa con el correo de tu cuenta.</p>
+      <form class="stack" action="a5-home-aspirante.html" method="get">
+        <div class="field">
+          <label class="field__label" for="email">Correo electrónico</label>
+          <input class="input" id="email" type="email" placeholder="tu@correo.com" required />
+        </div>
+        <div class="field">
+          <label class="field__label" for="password">Contraseña</label>
+          <input class="input" id="password" type="password" placeholder="••••••••" required />
+        </div>
+        <p class="hint"><a href="a4-recuperar.html">¿Olvidaste tu contraseña?</a></p>
+        <a class="btn btn--primary btn--block" href="a5-home-aspirante.html">Entrar</a>
+        <p class="hint text-center">¿Eres reclutador? <a href="a6-home-reclutador.html">Entrar como reclutador (demo)</a></p>
+      </form>
+      <div class="form-panel__footer">
+        <p class="hint">¿No tienes cuenta? <a href="a2-rol.html">Crear cuenta</a></p>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

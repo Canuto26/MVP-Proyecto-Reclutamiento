@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Apto — Fuentes de verificación</title>
+  <link rel="stylesheet" href="../../css/prototype.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="shell__top">
+      <a class="shell__brand" href="../auth/a0-landing.html">Apto<span>.</span></a>
+      <a class="btn btn--ghost" href="k1-inicio.html">Volver</a>
+    </header>
+    <main class="shell__main shell__main--narrow animate-in">
+      <p class="screen-tag">K2 · Fuentes</p>
+      <h1>Confirma tus fuentes</h1>
+      <p class="muted">Usa al menos una fuente externa, o continúa por verificación interna.</p>
+
+      <form class="stack" style="margin-top:var(--space-5)">
+        <div class="field">
+          <label class="field__label" for="li">LinkedIn</label>
+          <input class="input" id="li" type="url" value="https://linkedin.com/in/ejemplo" />
+        </div>
+        <div class="field">
+          <label class="field__label" for="gh">GitHub</label>
+          <input class="input" id="gh" type="url" value="https://github.com/ejemplo" />
+        </div>
+
+        <div class="source-options">
+          <label class="source-option">
+            <input type="radio" name="fuente" checked />
+            <div>
+              <strong>Usar LinkedIn y/o GitHub</strong>
+              <span>Intentaremos señales públicas de tus perfiles.</span>
+            </div>
+          </label>
+          <label class="source-option">
+            <input type="radio" name="fuente" />
+            <div>
+              <strong>No tengo / falló antes → verificación interna</strong>
+              <span>Usaremos evidencias ya cargadas en tu perfil (experiencia, certificaciones).</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="btn-group">
+          <a class="btn btn--primary" href="k3-estado.html">Enviar solicitud</a>
+          <a class="btn btn--secondary" href="k4-fallback.html">Ir a verificación interna</a>
+        </div>
+      </form>
+    </main>
+  </div>
+</body>
+</html>

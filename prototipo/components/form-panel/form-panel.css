@@ -1,0 +1,41 @@
+.form-panel {
+  width: min(var(--max-form), 100%);
+  padding: var(--space-6);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(197, 208, 202, 0.65);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(8px);
+}
+
+.form-panel--wide {
+  width: min(560px, 100%);
+}
+
+.form-panel__brand {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0 0 var(--space-2);
+  color: var(--color-ink);
+  text-decoration: none;
+  display: inline-block;
+}
+
+.form-panel__brand span {
+  color: var(--color-accent);
+}
+
+.form-panel__title {
+  font-size: 1.65rem;
+  margin-bottom: var(--space-2);
+}
+
+.form-panel__lead {
+  margin-bottom: var(--space-5);
+}
+
+.form-panel__footer {
+  margin-top: var(--space-5);
+  text-align: center;
+}

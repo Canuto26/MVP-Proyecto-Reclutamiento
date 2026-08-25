@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Apto — Prototipo 2.3</title>
+  <link rel="stylesheet" href="css/prototype.css" />
+  <style>
+    .hub {
+      width: min(1100px, 100%);
+      margin: 0 auto;
+      padding: var(--space-7) var(--space-5);
+    }
+    .hub__grid {
+      display: grid;
+      gap: var(--space-4);
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 720px) {
+      .hub__grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (min-width: 980px) {
+      .hub__grid { grid-template-columns: 1fr 1fr 1fr 1fr; }
+    }
+    .hub-block {
+      padding: var(--space-5);
+      background: rgba(255,255,255,0.85);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+    }
+    .hub-block h2 { font-size: 1.2rem; }
+    .hub-block ol {
+      margin: 0;
+      padding-left: 1.2rem;
+      display: grid;
+      gap: 0.45rem;
+    }
+    .hub-block a { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main class="hub animate-in">
+    <p class="screen-tag">WBS 2.3.1 + 2.3.2 · HTML/CSS</p>
+    <a class="shell__brand" href="pages/auth/a0-landing.html" style="font-size:2rem;display:inline-block;margin-bottom:var(--space-3)">Apto<span>.</span></a>
+    <p class="muted" style="max-width:40rem;margin-bottom:var(--space-6)">
+      Prototipo navegable: Auth, Perfiles, KYC y Dashboard reclutador.
+    </p>
+    <p style="margin-bottom:var(--space-5)" class="btn-group">
+      <a class="btn btn--primary" href="pages/auth/a0-landing.html">Empezar en Landing</a>
+      <a class="btn btn--secondary" href="pages/kyc/k1-inicio.html">Ir a KYC</a>
+      <a class="btn btn--secondary" href="pages/dashboard/d1-candidatos.html">Ir a Dashboard</a>
+    </p>
+    <div class="hub__grid">
+      <section class="hub-block">
+        <h2>Auth A0–A6</h2>
+        <ol>
+          <li><a href="pages/auth/a0-landing.html">A0 Landing</a></li>
+          <li><a href="pages/auth/a1-login.html">A1 Login</a></li>
+          <li><a href="pages/auth/a2-rol.html">A2 Rol</a></li>
+          <li><a href="pages/auth/a3a-registro-aspirante.html">A3a Registro aspirante</a></li>
+          <li><a href="pages/auth/a3b-registro-reclutador.html">A3b Registro reclutador</a></li>
+          <li><a href="pages/auth/a4-recuperar.html">A4 Recuperar</a></li>
+          <li><a href="pages/auth/a5-home-aspirante.html">A5 Home aspirante</a></li>
+          <li><a href="pages/auth/a6-home-reclutador.html">A6 Home reclutador</a></li>
+        </ol>
+      </section>
+      <section class="hub-block">
+        <h2>Perfiles P1–P7</h2>
+        <ol>
+          <li><a href="pages/perfiles/p1-onboarding.html">P1 Onboarding</a></li>
+          <li><a href="pages/perfiles/p2-editor.html">P2 Editor</a></li>
+          <li><a href="pages/perfiles/p3-competencias.html">P3 Competencias</a></li>
+          <li><a href="pages/perfiles/p4-experiencia.html">P4 Experiencia</a></li>
+          <li><a href="pages/perfiles/p5-certificaciones.html">P5 Certificaciones</a></li>
+          <li><a href="pages/perfiles/p6-vista-previa.html">P6 Vista previa</a></li>
+          <li><a href="pages/perfiles/p7-empresa.html">P7 Empresa</a></li>
+        </ol>
+      </section>
+      <section class="hub-block">
+        <h2>KYC K1–K5</h2>
+        <ol>
+          <li><a href="pages/kyc/k1-inicio.html">K1 Inicio</a></li>
+          <li><a href="pages/kyc/k2-fuentes.html">K2 Fuentes</a></li>
+          <li><a href="pages/kyc/k3-estado.html">K3 Estado</a></li>
+          <li><a href="pages/kyc/k4-fallback.html">K4 Fallback interno</a></li>
+          <li><a href="pages/kyc/k5-resultado-verificado.html">K5 Verificado</a></li>
+          <li><a href="pages/kyc/k5-resultado-rechazado.html">K5 Rechazado</a></li>
+        </ol>
+      </section>
+      <section class="hub-block">
+        <h2>Dashboard D1–D3</h2>
+        <ol>
+          <li><a href="pages/dashboard/d1-candidatos.html">D1 Candidatos</a></li>
+          <li><a href="pages/dashboard/d2-ficha.html">D2 Ficha</a></li>
+          <li><a href="pages/dashboard/d3-interes.html">D3 Registrar interés</a></li>
+          <li><a href="pages/dashboard/d3-interes-ok.html">D3 Confirmación</a></li>
+        </ol>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
