@@ -1,12 +1,156 @@
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { FormBrand, FormPanel } from '../../components/layout/FormPanel.jsx'
 import { Button } from '../../components/ui/Button.jsx'
-import { AuthScreenStub } from './AuthScreenStub.jsx'
+import { Checkbox } from '../../components/ui/Checkbox.jsx'
+import { Field } from '../../components/ui/Field.jsx'
+import { Input } from '../../components/ui/Input.jsx'
+import { saveLocalSession, validateConsent, validatePasswords } from '../../lib/auth.js'
+
+const INITIAL = {
+  contactName: '',
+  companyName: '',
+  email: '',
+  contactRole: '',
+  password: '',
+  confirm: '',
+  consent: false,
+}
 
 export function RegisterReclutadorPage() {
+  const navigate = useNavigate()
+  const [form, setForm] = useState(INITIAL)
+  const [errors, setErrors] = useState({})
+
+  function update(field, value) {
+    setForm((current) => ({ ...current, [field]: value }))
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault()
+
+    const nextErrors = {}
+    if (!form.contactName.trim()) nextErrors.contactName = 'Ingresa el nombre del contacto.'
+    if (!form.companyName.trim()) nextErrors.companyName = 'Ingresa el nombre de la empresa.'
+    if (!form.email.trim()) nextErrors.email = 'Ingresa un correo electrónico.'
+
+    const passwordError = validatePasswords(form.password, form.confirm)
+    if (passwordError) nextErrors.password = passwordError
+
+    const consentError = validateConsent(form.consent)
+    if (consentError) nextErrors.consent = consentError
+
+    setErrors(nextErrors)
+    if (Object.keys(nextErrors).length > 0) return
+
+    saveLocalSession({
+      role: 'reclutador',
+      email: form.email.trim(),
+      contactName: form.contactName.trim(),
+      companyName: form.companyName.trim(),
+      contactRole: form.contactRole.trim() || null,
+    })
+    navigate('/inicio/reclutador')
+  }
+
   return (
-    <AuthScreenStub tag="A3b · Registro reclutador" title="Cuenta para reclutadores">
-      <Button variant="secondary" block to="/registro">
-        Volver a rol
-      </Button>
-    </AuthScreenStub>
+    <main className="page page--center">
+      <div className="animate-in">
+        <FormPanel wide>
+          <p className="screen-tag">A3b · Registro reclutador</p>
+          <FormBrand />
+          <h1 className="form-panel__title">Cuenta para reclutadores</h1>
+          <p className="form-panel__lead muted">Auth mínima: solo lo esencial para operar.</p>
+          <form className="stack" onSubmit={handleSubmit} noValidate>
+            <Field label="Nombre del contacto" htmlFor="contacto" error={errors.contactName}>
+              <Input
+                id="contacto"
+                type="text"
+                value={form.contactName}
+                onChange={(event) => update('contactName', event.target.value)}
+                autoComplete="name"
+              />
+            </Field>
+            <Field
+              label="Nombre de empresa / iniciativa"
+              htmlFor="empresa"
+              error={errors.companyName}
+            >
+              <Input
+                id="empresa"
+                type="text"
+                placeholder="Startup, microempresa…"
+                value={form.companyName}
+                onChange={(event) => update('companyName', event.target.value)}
+              />
+            </Field>
+            <Field label="Correo electrónico" htmlFor="email" error={errors.email}>
+              <Input
+                id="email"
+                type="email"
+                value={form.email}
+                onChange={(event) => update('email', event.target.value)}
+                autoComplete="email"
+              />
+            </Field>
+            <Field
+              label={
+                <>
+                  Cargo <span className="muted">(opcional)</span>
+                </>
+              }
+              htmlFor="cargo"
+            >
+              <Input
+                id="cargo"
+                type="text"
+                value={form.contactRole}
+                onChange={(event) => update('contactRole', event.target.value)}
+              />
+            </Field>
+            <div className="field-grid field-grid--2">
+              <Field label="Contraseña" htmlFor="pass" error={errors.password}>
+                <Input
+                  id="pass"
+                  type="password"
+                  value={form.password}
+                  onChange={(event) => update('password', event.target.value)}
+                  autoComplete="new-password"
+                />
+              </Field>
+              <Field label="Confirmar contraseña" htmlFor="pass2">
+                <Input
+                  id="pass2"
+                  type="password"
+                  value={form.confirm}
+                  onChange={(event) => update('confirm', event.target.value)}
+                  autoComplete="new-password"
+                />
+              </Field>
+            </div>
+            <Checkbox
+              id="consent-reclutador"
+              checked={form.consent}
+              onChange={(event) => update('consent', event.target.checked)}
+            >
+              He leído y acepto el{' '}
+              <a href="#aviso" onClick={(event) => event.preventDefault()}>
+                aviso de privacidad
+              </a>{' '}
+              y el tratamiento de datos del piloto.
+            </Checkbox>
+            {errors.consent ? <p className="field__error">{errors.consent}</p> : null}
+            <Button type="submit" variant="primary" block>
+              Crear cuenta
+            </Button>
+          </form>
+          <div className="form-panel__footer">
+            <p className="hint">
+              ¿Ya tienes cuenta? <Link to="/login">Iniciar sesión</Link>
+            </p>
+          </div>
+        </FormPanel>
+      </div>
+    </main>
   )
 }

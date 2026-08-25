@@ -16,7 +16,9 @@ export function HomeReclutadorPage() {
     >
       <p className="screen-tag">A6 · Home reclutador</p>
       <h1>Cuenta lista</h1>
-      <p className="muted">Estructura lista. Flujo completo en 3.1.2.</p>
+      <p className="muted">
+        Explora candidatos verificados con filtros por especialidad, disponibilidad y estado KYC.
+      </p>
     </Shell>
   )
 }

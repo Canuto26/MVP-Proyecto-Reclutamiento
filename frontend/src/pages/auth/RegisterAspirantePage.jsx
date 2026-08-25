@@ -1,12 +1,158 @@
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { FormBrand, FormPanel } from '../../components/layout/FormPanel.jsx'
 import { Button } from '../../components/ui/Button.jsx'
-import { AuthScreenStub } from './AuthScreenStub.jsx'
+import { Checkbox } from '../../components/ui/Checkbox.jsx'
+import { Field } from '../../components/ui/Field.jsx'
+import { Input, Select } from '../../components/ui/Input.jsx'
+import {
+  PROGRAMA_FIJO,
+  saveLocalSession,
+  validateConsent,
+  validatePasswords,
+} from '../../lib/auth.js'
+
+const INITIAL = {
+  fullName: '',
+  email: '',
+  password: '',
+  confirm: '',
+  academicStatus: '',
+  program: PROGRAMA_FIJO,
+  consent: false,
+}
 
 export function RegisterAspirantePage() {
+  const navigate = useNavigate()
+  const [form, setForm] = useState(INITIAL)
+  const [errors, setErrors] = useState({})
+
+  function update(field, value) {
+    setForm((current) => ({ ...current, [field]: value }))
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault()
+
+    const nextErrors = {}
+    if (!form.fullName.trim()) nextErrors.fullName = 'Ingresa tu nombre completo.'
+    if (!form.email.trim()) nextErrors.email = 'Ingresa un correo electrónico.'
+    if (!form.academicStatus) nextErrors.academicStatus = 'Selecciona tu condición académica.'
+
+    const passwordError = validatePasswords(form.password, form.confirm)
+    if (passwordError) nextErrors.password = passwordError
+
+    const consentError = validateConsent(form.consent)
+    if (consentError) nextErrors.consent = consentError
+
+    setErrors(nextErrors)
+    if (Object.keys(nextErrors).length > 0) return
+
+    saveLocalSession({
+      role: 'aspirante',
+      email: form.email.trim(),
+      fullName: form.fullName.trim(),
+      academicStatus: form.academicStatus,
+      program: form.program,
+    })
+    navigate('/inicio/aspirante')
+  }
+
   return (
-    <AuthScreenStub tag="A3a · Registro aspirante" title="Crea tu cuenta">
-      <Button variant="secondary" block to="/registro">
-        Volver a rol
-      </Button>
-    </AuthScreenStub>
+    <main className="page page--center">
+      <div className="animate-in">
+        <FormPanel wide>
+          <p className="screen-tag">A3a · Registro aspirante</p>
+          <FormBrand />
+          <h1 className="form-panel__title">Crea tu cuenta</h1>
+          <p className="form-panel__lead muted">
+            Datos mínimos para empezar. El perfil profesional viene después.
+          </p>
+          <form className="stack" onSubmit={handleSubmit} noValidate>
+            <Field label="Nombre completo" htmlFor="nombre" error={errors.fullName}>
+              <Input
+                id="nombre"
+                type="text"
+                placeholder="William Steven Villamil"
+                value={form.fullName}
+                onChange={(event) => update('fullName', event.target.value)}
+                autoComplete="name"
+              />
+            </Field>
+            <Field label="Correo electrónico" htmlFor="email" error={errors.email}>
+              <Input
+                id="email"
+                type="email"
+                placeholder="tu@correo.com"
+                value={form.email}
+                onChange={(event) => update('email', event.target.value)}
+                autoComplete="email"
+              />
+            </Field>
+            <div className="field-grid field-grid--2">
+              <Field label="Contraseña" htmlFor="pass" error={errors.password}>
+                <Input
+                  id="pass"
+                  type="password"
+                  placeholder="Mín. 8 caracteres"
+                  value={form.password}
+                  onChange={(event) => update('password', event.target.value)}
+                  autoComplete="new-password"
+                />
+              </Field>
+              <Field label="Confirmar contraseña" htmlFor="pass2">
+                <Input
+                  id="pass2"
+                  type="password"
+                  value={form.confirm}
+                  onChange={(event) => update('confirm', event.target.value)}
+                  autoComplete="new-password"
+                />
+              </Field>
+            </div>
+            <div className="field-grid field-grid--2">
+              <Field
+                label="Condición académica"
+                htmlFor="condicion"
+                error={errors.academicStatus}
+              >
+                <Select
+                  id="condicion"
+                  value={form.academicStatus}
+                  onChange={(event) => update('academicStatus', event.target.value)}
+                >
+                  <option value="">Selecciona</option>
+                  <option value="estudiante">Estudiante</option>
+                  <option value="egresado">Egresado</option>
+                </Select>
+              </Field>
+              <Field label="Programa" htmlFor="programa">
+                <Input id="programa" type="text" value={form.program} readOnly />
+              </Field>
+            </div>
+            <Checkbox
+              id="consent-aspirante"
+              checked={form.consent}
+              onChange={(event) => update('consent', event.target.checked)}
+            >
+              He leído y acepto el{' '}
+              <a href="#aviso" onClick={(event) => event.preventDefault()}>
+                aviso de privacidad
+              </a>{' '}
+              y el tratamiento de datos del piloto.
+            </Checkbox>
+            {errors.consent ? <p className="field__error">{errors.consent}</p> : null}
+            <Button type="submit" variant="primary" block>
+              Crear cuenta
+            </Button>
+          </form>
+          <div className="form-panel__footer">
+            <p className="hint">
+              ¿Ya tienes cuenta? <Link to="/login">Iniciar sesión</Link>
+            </p>
+          </div>
+        </FormPanel>
+      </div>
+    </main>
   )
 }

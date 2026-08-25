@@ -16,7 +16,7 @@ export function HomeAspirantePage() {
     >
       <p className="screen-tag">A5 · Home aspirante</p>
       <h1>Cuenta creada</h1>
-      <p className="muted">Estructura lista. Flujo completo en 3.1.2.</p>
+      <p className="muted">Siguiente paso: completa tu perfil profesional.</p>
     </Shell>
   )
 }
