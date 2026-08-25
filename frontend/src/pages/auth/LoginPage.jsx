@@ -1,8 +1,33 @@
-import { Link } from 'react-router-dom'
-import { FormPanel, FormBrand } from '../../components/layout/FormPanel.jsx'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { FormBrand, FormPanel } from '../../components/layout/FormPanel.jsx'
 import { Button } from '../../components/ui/Button.jsx'
+import { Field } from '../../components/ui/Field.jsx'
+import { Input } from '../../components/ui/Input.jsx'
+import { homePathForRole, LOGIN_ERROR_GENERIC, loginLocal } from '../../lib/auth.js'
 
 export function LoginPage() {
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+
+  function handleSubmit(event) {
+    event.preventDefault()
+    if (!email.trim() || !password) {
+      setError(LOGIN_ERROR_GENERIC)
+      return
+    }
+
+    const session = loginLocal(email, password)
+    if (!session) {
+      setError(LOGIN_ERROR_GENERIC)
+      return
+    }
+
+    navigate(homePathForRole(session.role))
+  }
+
   return (
     <main className="page page--center">
       <div className="animate-in">
@@ -11,9 +36,35 @@ export function LoginPage() {
           <FormBrand />
           <h1 className="form-panel__title">Iniciar sesión</h1>
           <p className="form-panel__lead muted">Ingresa con el correo de tu cuenta.</p>
-          <Button variant="secondary" block to="/">
-            Volver a la landing
-          </Button>
+          <form className="stack" onSubmit={handleSubmit} noValidate>
+            <Field label="Correo electrónico" htmlFor="email">
+              <Input
+                id="email"
+                type="email"
+                placeholder="tu@correo.com"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                autoComplete="email"
+              />
+            </Field>
+            <Field label="Contraseña" htmlFor="password">
+              <Input
+                id="password"
+                type="password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="current-password"
+              />
+            </Field>
+            <p className="hint">
+              <Link to="/recuperar">¿Olvidaste tu contraseña?</Link>
+            </p>
+            {error ? <p className="field__error">{error}</p> : null}
+            <Button type="submit" variant="primary" block>
+              Entrar
+            </Button>
+          </form>
           <div className="form-panel__footer">
             <p className="hint">
               ¿No tienes cuenta? <Link to="/registro">Crear cuenta</Link>

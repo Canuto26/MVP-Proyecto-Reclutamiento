@@ -9,7 +9,7 @@ export function Shell({ nav, children }) {
         </Link>
         <nav className="shell__nav">{nav}</nav>
       </header>
-      <main className="shell__main shell__main--narrow">{children}</main>
+      <main className="shell__main shell__main--narrow animate-in">{children}</main>
     </div>
   )
 }

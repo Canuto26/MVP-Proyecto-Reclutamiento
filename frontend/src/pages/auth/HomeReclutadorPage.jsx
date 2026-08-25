@@ -1,14 +1,23 @@
+import { useNavigate } from 'react-router-dom'
+import { Shell } from '../../components/layout/Shell.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
-import { Shell } from '../../components/layout/Shell.jsx'
+import { clearSession } from '../../lib/auth.js'
 
 export function HomeReclutadorPage() {
+  const navigate = useNavigate()
+
+  function handleLogout() {
+    clearSession()
+    navigate('/login')
+  }
+
   return (
     <Shell
       nav={
         <>
           <Badge>Reclutador</Badge>
-          <Button variant="ghost" to="/login">
+          <Button variant="ghost" onClick={handleLogout}>
             Cerrar sesión
           </Button>
         </>
@@ -19,6 +28,14 @@ export function HomeReclutadorPage() {
       <p className="muted">
         Explora candidatos verificados con filtros por especialidad, disponibilidad y estado KYC.
       </p>
+      <div className="btn-group" style={{ marginTop: 'var(--space-5)' }}>
+        <Button variant="primary" to="/candidatos">
+          Explorar candidatos
+        </Button>
+        <Button variant="secondary" to="/empresa">
+          Completar datos de empresa
+        </Button>
+      </div>
     </Shell>
   )
 }

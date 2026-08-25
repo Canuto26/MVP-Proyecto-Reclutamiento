@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/Button.jsx'
 import { Checkbox } from '../../components/ui/Checkbox.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input } from '../../components/ui/Input.jsx'
-import { saveLocalSession, validateConsent, validatePasswords } from '../../lib/auth.js'
+import { registerLocalUser, validateConsent, validatePasswords } from '../../lib/auth.js'
 
 const INITIAL = {
   contactName: '',
@@ -43,9 +43,10 @@ export function RegisterReclutadorPage() {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
-    saveLocalSession({
+    registerLocalUser({
       role: 'reclutador',
       email: form.email.trim(),
+      password: form.password,
       contactName: form.contactName.trim(),
       companyName: form.companyName.trim(),
       contactRole: form.contactRole.trim() || null,

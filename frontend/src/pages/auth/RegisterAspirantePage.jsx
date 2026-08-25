@@ -7,7 +7,7 @@ import { Field } from '../../components/ui/Field.jsx'
 import { Input, Select } from '../../components/ui/Input.jsx'
 import {
   PROGRAMA_FIJO,
-  saveLocalSession,
+  registerLocalUser,
   validateConsent,
   validatePasswords,
 } from '../../lib/auth.js'
@@ -48,9 +48,10 @@ export function RegisterAspirantePage() {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
-    saveLocalSession({
+    registerLocalUser({
       role: 'aspirante',
       email: form.email.trim(),
+      password: form.password,
       fullName: form.fullName.trim(),
       academicStatus: form.academicStatus,
       program: form.program,
