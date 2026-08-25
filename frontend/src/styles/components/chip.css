@@ -1,0 +1,35 @@
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.chip:hover {
+  border-color: var(--color-accent);
+}
+
+.chip--ghost {
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  border-color: var(--color-border);
+}
+
+.chip__level {
+  font-weight: 500;
+  color: var(--color-muted);
+  font-size: 0.78rem;
+}
