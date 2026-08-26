@@ -1,15 +1,20 @@
 import 'dotenv/config'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pool } from '../src/db.js'
 
-const sqlPath = join(dirname(fileURLToPath(import.meta.url)), '001_auth.sql')
-const sql = readFileSync(sqlPath, 'utf8')
+const sqlDir = dirname(fileURLToPath(import.meta.url))
+const files = readdirSync(sqlDir)
+  .filter((name) => name.endsWith('.sql'))
+  .sort()
 
 try {
-  await pool.query(sql)
-  console.log('Tablas Auth aplicadas (001_auth.sql).')
+  for (const name of files) {
+    const sql = readFileSync(join(sqlDir, name), 'utf8')
+    await pool.query(sql)
+    console.log(`Aplicado ${name}`)
+  }
 } catch (error) {
   console.error('No se pudo aplicar el esquema Auth:', error.message)
   process.exitCode = 1

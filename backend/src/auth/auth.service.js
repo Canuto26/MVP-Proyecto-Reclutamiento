@@ -1,8 +1,10 @@
+import { randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { pool } from '../db.js'
-import { signAccessToken, toAuthEnvelope } from './jwt.js'
+import { hashToken, signAccessToken, toAuthEnvelope } from './jwt.js'
 
 export const PROGRAMA_FIJO = 'Ingeniería de Sistemas — Ubaté'
+export const FORGOT_MESSAGE = 'Si el correo existe, recibirás instrucciones.'
 const SALT_ROUNDS = 10
 
 export class AuthError extends Error {
@@ -20,6 +22,14 @@ function fieldError(field, message) {
 
 function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase()
+}
+
+async function persistSession(queryable, userId, token) {
+  await queryable.query(
+    `INSERT INTO sessions (user_id, token_hash, expires_at)
+     VALUES ($1, $2, NOW() + INTERVAL '8 hours')`,
+    [userId, hashToken(token)],
+  )
 }
 
 export function validateRegisterBody(body) {
@@ -98,8 +108,9 @@ export async function registerUser(body) {
       )
     }
 
-    await client.query('COMMIT')
     const token = signAccessToken(user)
+    await persistSession(client, user.id, token)
+    await client.query('COMMIT')
     return toAuthEnvelope(user, token)
   } catch (error) {
     await client.query('ROLLBACK')
@@ -133,7 +144,146 @@ export async function loginUser(body) {
     throw new AuthError(401, 'INVALID_CREDENTIALS', 'Correo o contraseña incorrectos.')
   }
 
-  await pool.query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id])
   const token = signAccessToken(user)
+  await persistSession(pool, user.id, token)
+  await pool.query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id])
   return toAuthEnvelope(user, token)
+}
+
+export async function findActiveSession(token) {
+  const result = await pool.query(
+    `SELECT id, user_id
+     FROM sessions
+     WHERE token_hash = $1 AND expires_at > NOW()`,
+    [hashToken(token)],
+  )
+  return result.rows[0] || null
+}
+
+export async function getUserById(id) {
+  const result = await pool.query(
+    `SELECT id, email, role, is_active
+     FROM users
+     WHERE id = $1`,
+    [id],
+  )
+  return result.rows[0] || null
+}
+
+export async function getMe(user) {
+  let profileSummary = null
+
+  if (user.role === 'aspirante') {
+    const result = await pool.query(
+      `SELECT full_name, academic_status, program
+       FROM aspirant_profiles
+       WHERE user_id = $1`,
+      [user.id],
+    )
+    const row = result.rows[0]
+    profileSummary = row
+      ? {
+          fullName: row.full_name,
+          academicStatus: row.academic_status,
+          program: row.program,
+        }
+      : null
+  }
+
+  if (user.role === 'reclutador') {
+    const result = await pool.query(
+      `SELECT contact_name, company_name, contact_role
+       FROM recruiter_profiles
+       WHERE user_id = $1`,
+      [user.id],
+    )
+    const row = result.rows[0]
+    profileSummary = row
+      ? {
+          contactName: row.contact_name,
+          companyName: row.company_name,
+          contactRole: row.contact_role,
+        }
+      : null
+  }
+
+  return {
+    user: {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+    },
+    profileSummary,
+  }
+}
+
+export async function logoutUser(token) {
+  await pool.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)])
+}
+
+export async function forgotPassword(emailInput) {
+  const email = normalizeEmail(emailInput)
+  if (!email) return { message: FORGOT_MESSAGE }
+
+  const result = await pool.query(
+    `SELECT id FROM users WHERE email = $1 AND is_active = TRUE`,
+    [email],
+  )
+  const user = result.rows[0]
+  if (!user) return { message: FORGOT_MESSAGE }
+
+  const rawToken = randomBytes(32).toString('hex')
+  await pool.query(
+    `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+     VALUES ($1, $2, NOW() + INTERVAL '1 hour')`,
+    [user.id, hashToken(rawToken)],
+  )
+
+  if (process.env.NODE_ENV !== 'production') {
+    console.log(`[auth] token de recuperación (solo local) para ${email}: ${rawToken}`)
+  }
+
+  return { message: FORGOT_MESSAGE }
+}
+
+export async function resetPassword(body) {
+  const token = String(body?.token || '').trim()
+  const newPassword = body?.newPassword
+
+  if (!token || !newPassword || String(newPassword).length < 8) {
+    throw new AuthError(400, 'INVALID_RESET_TOKEN', 'El enlace de recuperación no es válido o expiró.')
+  }
+
+  const result = await pool.query(
+    `SELECT id, user_id
+     FROM password_reset_tokens
+     WHERE token_hash = $1
+       AND used_at IS NULL
+       AND expires_at > NOW()`,
+    [hashToken(token)],
+  )
+  const row = result.rows[0]
+  if (!row) {
+    throw new AuthError(400, 'INVALID_RESET_TOKEN', 'El enlace de recuperación no es válido o expiró.')
+  }
+
+  const passwordHash = await bcrypt.hash(String(newPassword), SALT_ROUNDS)
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [
+      passwordHash,
+      row.user_id,
+    ])
+    await client.query('UPDATE password_reset_tokens SET used_at = NOW() WHERE id = $1', [row.id])
+    await client.query('DELETE FROM sessions WHERE user_id = $1', [row.user_id])
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+
+  return { message: 'Contraseña actualizada.' }
 }
