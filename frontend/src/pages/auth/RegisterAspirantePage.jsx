@@ -7,7 +7,8 @@ import { Field } from '../../components/ui/Field.jsx'
 import { Input, Select } from '../../components/ui/Input.jsx'
 import {
   PROGRAMA_FIJO,
-  registerLocalUser,
+  homePathForRole,
+  registerAccount,
   validateConsent,
   validatePasswords,
 } from '../../lib/auth.js'
@@ -26,12 +27,13 @@ export function RegisterAspirantePage() {
   const navigate = useNavigate()
   const [form, setForm] = useState(INITIAL)
   const [errors, setErrors] = useState({})
+  const [submitting, setSubmitting] = useState(false)
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
 
     const nextErrors = {}
@@ -48,15 +50,29 @@ export function RegisterAspirantePage() {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
-    registerLocalUser({
-      role: 'aspirante',
-      email: form.email.trim(),
-      password: form.password,
-      fullName: form.fullName.trim(),
-      academicStatus: form.academicStatus,
-      program: form.program,
-    })
-    navigate('/inicio/aspirante')
+    setSubmitting(true)
+    try {
+      const session = await registerAccount({
+        email: form.email.trim(),
+        password: form.password,
+        role: 'aspirante',
+        consentAccepted: true,
+        aspirante: {
+          fullName: form.fullName.trim(),
+          academicStatus: form.academicStatus,
+          program: form.program,
+        },
+      })
+      navigate(homePathForRole(session.user.role))
+    } catch (error) {
+      if (error.code === 'EMAIL_EXISTS') {
+        setErrors({ email: 'Ya existe una cuenta con ese correo.' })
+      } else {
+        setErrors({ email: error.message || 'No se pudo crear la cuenta. Intenta de nuevo.' })
+      }
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -143,8 +159,8 @@ export function RegisterAspirantePage() {
               y el tratamiento de datos del piloto.
             </Checkbox>
             {errors.consent ? <p className="field__error">{errors.consent}</p> : null}
-            <Button type="submit" variant="primary" block>
-              Crear cuenta
+            <Button type="submit" variant="primary" block disabled={submitting}>
+              {submitting ? 'Creando cuenta…' : 'Crear cuenta'}
             </Button>
           </form>
           <div className="form-panel__footer">

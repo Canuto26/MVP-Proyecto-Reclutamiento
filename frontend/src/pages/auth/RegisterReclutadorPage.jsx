@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/Button.jsx'
 import { Checkbox } from '../../components/ui/Checkbox.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input } from '../../components/ui/Input.jsx'
-import { registerLocalUser, validateConsent, validatePasswords } from '../../lib/auth.js'
+import { homePathForRole, registerAccount, validateConsent, validatePasswords } from '../../lib/auth.js'
 
 const INITIAL = {
   contactName: '',
@@ -21,12 +21,13 @@ export function RegisterReclutadorPage() {
   const navigate = useNavigate()
   const [form, setForm] = useState(INITIAL)
   const [errors, setErrors] = useState({})
+  const [submitting, setSubmitting] = useState(false)
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
 
     const nextErrors = {}
@@ -43,15 +44,29 @@ export function RegisterReclutadorPage() {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
-    registerLocalUser({
-      role: 'reclutador',
-      email: form.email.trim(),
-      password: form.password,
-      contactName: form.contactName.trim(),
-      companyName: form.companyName.trim(),
-      contactRole: form.contactRole.trim() || null,
-    })
-    navigate('/inicio/reclutador')
+    setSubmitting(true)
+    try {
+      const session = await registerAccount({
+        email: form.email.trim(),
+        password: form.password,
+        role: 'reclutador',
+        consentAccepted: true,
+        reclutador: {
+          contactName: form.contactName.trim(),
+          companyName: form.companyName.trim(),
+          contactRole: form.contactRole.trim() || undefined,
+        },
+      })
+      navigate(homePathForRole(session.user.role))
+    } catch (error) {
+      if (error.code === 'EMAIL_EXISTS') {
+        setErrors({ email: 'Ya existe una cuenta con ese correo.' })
+      } else {
+        setErrors({ email: error.message || 'No se pudo crear la cuenta. Intenta de nuevo.' })
+      }
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -141,8 +156,8 @@ export function RegisterReclutadorPage() {
               y el tratamiento de datos del piloto.
             </Checkbox>
             {errors.consent ? <p className="field__error">{errors.consent}</p> : null}
-            <Button type="submit" variant="primary" block>
-              Crear cuenta
+            <Button type="submit" variant="primary" block disabled={submitting}>
+              {submitting ? 'Creando cuenta…' : 'Crear cuenta'}
             </Button>
           </form>
           <div className="form-panel__footer">

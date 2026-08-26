@@ -2,13 +2,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
-import { clearSession } from '../../lib/auth.js'
+import { logoutAccount } from '../../lib/auth.js'
 
 export function HomeAspirantePage() {
   const navigate = useNavigate()
 
-  function handleLogout() {
-    clearSession()
+  async function handleLogout() {
+    await logoutAccount()
     navigate('/login')
   }
 

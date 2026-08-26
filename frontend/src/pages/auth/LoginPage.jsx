@@ -4,28 +4,36 @@ import { FormBrand, FormPanel } from '../../components/layout/FormPanel.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input } from '../../components/ui/Input.jsx'
-import { homePathForRole, LOGIN_ERROR_GENERIC, loginLocal } from '../../lib/auth.js'
+import { homePathForRole, LOGIN_ERROR_GENERIC, loginAccount } from '../../lib/auth.js'
 
 export function LoginPage() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     if (!email.trim() || !password) {
       setError(LOGIN_ERROR_GENERIC)
       return
     }
 
-    const session = loginLocal(email, password)
-    if (!session) {
-      setError(LOGIN_ERROR_GENERIC)
-      return
+    setSubmitting(true)
+    setError('')
+    try {
+      const session = await loginAccount(email, password)
+      navigate(homePathForRole(session.user.role))
+    } catch (err) {
+      if (err.status === 401 || err.code === 'INVALID_CREDENTIALS') {
+        setError(LOGIN_ERROR_GENERIC)
+      } else {
+        setError('No se pudo iniciar sesión. ¿Está la API en marcha?')
+      }
+    } finally {
+      setSubmitting(false)
     }
-
-    navigate(homePathForRole(session.role))
   }
 
   return (
@@ -61,8 +69,8 @@ export function LoginPage() {
               <Link to="/recuperar">¿Olvidaste tu contraseña?</Link>
             </p>
             {error ? <p className="field__error">{error}</p> : null}
-            <Button type="submit" variant="primary" block>
-              Entrar
+            <Button type="submit" variant="primary" block disabled={submitting}>
+              {submitting ? 'Entrando…' : 'Entrar'}
             </Button>
           </form>
           <div className="form-panel__footer">

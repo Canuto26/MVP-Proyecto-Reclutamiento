@@ -4,20 +4,28 @@ import { FormBrand, FormPanel } from '../../components/layout/FormPanel.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input } from '../../components/ui/Input.jsx'
-
-const NEUTRAL_MESSAGE = 'Si el correo existe, recibirás instrucciones.'
+import { FORGOT_MESSAGE, requestPasswordReset } from '../../lib/auth.js'
 
 export function RecoverPage() {
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     if (!email.trim()) {
       setError('Ingresa un correo electrónico.')
       return
     }
     setError('')
+    setSubmitting(true)
+    try {
+      await requestPasswordReset(email.trim())
+    } catch {
+      // CA-A6: mismo mensaje neutro aunque falle la red o el correo no exista.
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -40,8 +48,8 @@ export function RecoverPage() {
                 autoComplete="email"
               />
             </Field>
-            <Button type="submit" variant="primary" block>
-              Enviar instrucciones
+            <Button type="submit" variant="primary" block disabled={submitting}>
+              {submitting ? 'Enviando…' : 'Enviar instrucciones'}
             </Button>
           </form>
           <div className="form-panel__footer">
@@ -49,7 +57,7 @@ export function RecoverPage() {
               <Link to="/login">Volver al login</Link>
             </p>
             <p className="hint" style={{ marginTop: 'var(--space-3)' }}>
-              {NEUTRAL_MESSAGE}
+              {FORGOT_MESSAGE}
             </p>
           </div>
         </FormPanel>
