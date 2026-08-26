@@ -2,6 +2,7 @@ import 'dotenv/config'
 import express from 'express'
 import cors from 'cors'
 import { authRouter } from './auth/auth.routes.js'
+import { gatedRouter } from './auth/gated.routes.js'
 import { pingDb } from './db.js'
 import { sendError } from './http.js'
 
@@ -35,6 +36,7 @@ app.get('/api/v1/health', async (_req, res) => {
 })
 
 app.use('/api/v1/auth', authRouter)
+app.use('/api/v1', gatedRouter)
 
 app.use((error, _req, res, _next) => {
   if (error.status === 400 || error.statusCode === 400 || error.type === 'entity.parse.failed') {
