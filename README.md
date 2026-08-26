@@ -41,6 +41,13 @@ npm install
 npm run dev
 ```
 
+Aplica el esquema Auth (una vez, PostgreSQL local):
+
+```powershell
+cd backend
+npm run db:migrate
+```
+
 Comprueba la API:
 
 ```powershell
