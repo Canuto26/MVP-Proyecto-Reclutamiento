@@ -56,6 +56,27 @@ export async function logoutAccount() {
   }
 }
 
+export async function fetchCurrentUser() {
+  return api('/api/v1/auth/me')
+}
+
+export async function hydrateSession() {
+  const session = getSession()
+  if (!session?.token) return null
+
+  try {
+    const data = await fetchCurrentUser()
+    saveSession({ token: session.token, user: data.user })
+    return getSession()
+  } catch (error) {
+    if (error.status === 401 || error.code === 'UNAUTHORIZED') {
+      clearSession()
+      return null
+    }
+    return session
+  }
+}
+
 export async function requestPasswordReset(email) {
   return api('/api/v1/auth/password/forgot', {
     method: 'POST',

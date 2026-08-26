@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { RequireRole } from './components/auth/RequireRole.jsx'
+import { AuthBootstrap } from './components/auth/AuthBootstrap.jsx'
+import { RedirectIfAuthed, RequireRole } from './components/auth/RequireRole.jsx'
 import { HomeAspirantePage } from './pages/auth/HomeAspirantePage.jsx'
 import { HomeReclutadorPage } from './pages/auth/HomeReclutadorPage.jsx'
 import { LandingPage } from './pages/auth/LandingPage.jsx'
@@ -13,12 +14,41 @@ import { ModulePlaceholder } from './pages/ModulePlaceholder.jsx'
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
+      <AuthBootstrap>
+        <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/registro" element={<RolePage />} />
-        <Route path="/registro/aspirante" element={<RegisterAspirantePage />} />
-        <Route path="/registro/reclutador" element={<RegisterReclutadorPage />} />
+        <Route
+          path="/login"
+          element={
+            <RedirectIfAuthed>
+              <LoginPage />
+            </RedirectIfAuthed>
+          }
+        />
+        <Route
+          path="/registro"
+          element={
+            <RedirectIfAuthed>
+              <RolePage />
+            </RedirectIfAuthed>
+          }
+        />
+        <Route
+          path="/registro/aspirante"
+          element={
+            <RedirectIfAuthed>
+              <RegisterAspirantePage />
+            </RedirectIfAuthed>
+          }
+        />
+        <Route
+          path="/registro/reclutador"
+          element={
+            <RedirectIfAuthed>
+              <RegisterReclutadorPage />
+            </RedirectIfAuthed>
+          }
+        />
         <Route path="/recuperar" element={<RecoverPage />} />
         <Route
           path="/inicio/aspirante"
@@ -93,7 +123,8 @@ export default function App() {
           }
         />
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+        </Routes>
+      </AuthBootstrap>
     </BrowserRouter>
   )
 }
