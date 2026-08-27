@@ -1,18 +1,9 @@
 import { pool } from '../db.js'
 import { computeCompleteness } from './completeness.js'
+import { listChildren } from './children.service.js'
+import { ProfileError, fieldError } from './errors.js'
 
-export class ProfileError extends Error {
-  constructor(status, code, message, details = []) {
-    super(message)
-    this.status = status
-    this.code = code
-    this.details = details
-  }
-}
-
-function fieldError(field, message) {
-  return { field, message }
-}
+export { ProfileError }
 
 function trimOrNull(value) {
   if (value === undefined) return undefined
@@ -88,17 +79,6 @@ async function getRecruiterRow(userId) {
   return row
 }
 
-async function countChildren(profileId) {
-  const result = await pool.query(
-    `SELECT
-       (SELECT COUNT(*)::int FROM aspirant_competencies WHERE aspirant_profile_id = $1) AS competencies,
-       (SELECT COUNT(*)::int FROM work_experiences WHERE aspirant_profile_id = $1) AS experiences,
-       (SELECT COUNT(*)::int FROM certifications WHERE aspirant_profile_id = $1) AS certifications`,
-    [profileId],
-  )
-  return result.rows[0]
-}
-
 async function persistCompleteness(profileId, completenessPct) {
   await pool.query(
     `UPDATE aspirant_profiles
@@ -114,14 +94,14 @@ function publicUser(user) {
 
 export async function getAspirantProfile(user) {
   const row = await getAspirantRow(user.id)
-  const counts = await countChildren(row.id)
+  const children = await listChildren(row.id)
   const completeness = computeCompleteness({
     headline: row.headline,
     primarySpecialty: row.primary_specialty,
     availabilityStatus: row.availability_status,
-    competencyCount: counts.competencies,
-    experienceCount: counts.experiences,
-    certificationCount: counts.certifications,
+    competencyCount: children.competencies.length,
+    experienceCount: children.experiences.length,
+    certificationCount: children.certifications.length,
   })
 
   if (row.completeness_pct !== completeness.completenessPct) {
@@ -136,10 +116,13 @@ export async function getAspirantProfile(user) {
     readyForKyc: completeness.readyForKyc,
     tier: completeness.tier,
     kycStatus: 'no_solicitado',
+    competencies: children.competencies,
+    experiences: children.experiences,
+    certifications: children.certifications,
     counts: {
-      competencies: counts.competencies,
-      experiences: counts.experiences,
-      certifications: counts.certifications,
+      competencies: children.competencies.length,
+      experiences: children.experiences.length,
+      certifications: children.certifications.length,
     },
   }
 }
