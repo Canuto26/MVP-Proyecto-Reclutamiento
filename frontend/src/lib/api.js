@@ -34,6 +34,7 @@ export async function api(path, options = {}) {
     const error = new Error(data?.error?.message || 'Error de red')
     error.code = data?.error?.code
     error.status = response.status
+    error.details = data?.error?.details || []
     throw error
   }
 

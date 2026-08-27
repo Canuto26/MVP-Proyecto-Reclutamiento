@@ -1,6 +1,6 @@
-Ñimport { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthBootstrap } from './components/auth/AuthBootstrap.jsx'
-import { RedirectIfAuthed, RequireRole } from './components/auth/RequireRole.jsx'
+import { RedirectIfAuthed, RequireReadyForKyc, RequireRole } from './components/auth/RequireRole.jsx'
 import { HomeAspirantePage } from './pages/auth/HomeAspirantePage.jsx'
 import { HomeReclutadorPage } from './pages/auth/HomeReclutadorPage.jsx'
 import { LandingPage } from './pages/auth/LandingPage.jsx'
@@ -10,6 +10,13 @@ import { RegisterAspirantePage } from './pages/auth/RegisterAspirantePage.jsx'
 import { RegisterReclutadorPage } from './pages/auth/RegisterReclutadorPage.jsx'
 import { RolePage } from './pages/auth/RolePage.jsx'
 import { ModulePlaceholder } from './pages/ModulePlaceholder.jsx'
+import { CertificationsPage } from './pages/perfiles/CertificationsPage.jsx'
+import { CompanyPage } from './pages/perfiles/CompanyPage.jsx'
+import { CompetenciesPage } from './pages/perfiles/CompetenciesPage.jsx'
+import { ExperiencesPage } from './pages/perfiles/ExperiencesPage.jsx'
+import { OnboardingPage } from './pages/perfiles/OnboardingPage.jsx'
+import { ProfileEditorPage } from './pages/perfiles/ProfileEditorPage.jsx'
+import { ProfilePreviewPage } from './pages/perfiles/ProfilePreviewPage.jsx'
 
 export default function App() {
   return (
@@ -70,13 +77,7 @@ export default function App() {
           path="/perfil"
           element={
             <RequireRole role="aspirante">
-              <ModulePlaceholder
-                tag="P1 · Onboarding"
-                title="Completar perfil"
-                wbs="3.2"
-                backTo="/inicio/aspirante"
-                backLabel="Volver al inicio"
-              />
+              <OnboardingPage />
             </RequireRole>
           }
         />
@@ -84,13 +85,55 @@ export default function App() {
           path="/perfil/editor"
           element={
             <RequireRole role="aspirante">
-              <ModulePlaceholder
-                tag="P2 · Editor"
-                title="Editor de perfil"
-                wbs="3.2"
-                backTo="/inicio/aspirante"
-                backLabel="Volver al inicio"
-              />
+              <ProfileEditorPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/perfil/competencias"
+          element={
+            <RequireRole role="aspirante">
+              <CompetenciesPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/perfil/experiencia"
+          element={
+            <RequireRole role="aspirante">
+              <ExperiencesPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/perfil/certificaciones"
+          element={
+            <RequireRole role="aspirante">
+              <CertificationsPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/perfil/vista-previa"
+          element={
+            <RequireRole role="aspirante">
+              <ProfilePreviewPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/kyc"
+          element={
+            <RequireRole role="aspirante">
+              <RequireReadyForKyc>
+                <ModulePlaceholder
+                  tag="K1 · Verificación"
+                  title="Solicitar verificación"
+                  wbs="3.3"
+                  backTo="/perfil/editor"
+                  backLabel="Volver al editor"
+                />
+              </RequireReadyForKyc>
             </RequireRole>
           }
         />
@@ -98,13 +141,7 @@ export default function App() {
           path="/empresa"
           element={
             <RequireRole role="reclutador">
-              <ModulePlaceholder
-                tag="P7 · Empresa"
-                title="Datos de empresa"
-                wbs="3.2"
-                backTo="/inicio/reclutador"
-                backLabel="Volver al inicio"
-              />
+              <CompanyPage />
             </RequireRole>
           }
         />
