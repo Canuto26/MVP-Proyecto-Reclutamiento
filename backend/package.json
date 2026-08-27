@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
+    "test": "node --test --test-timeout=30000 test/auth.test.js",
     "db:migrate": "node sql/apply.js"
   },
   "keywords": [],

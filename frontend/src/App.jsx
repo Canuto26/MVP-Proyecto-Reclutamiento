@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+Ñimport { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthBootstrap } from './components/auth/AuthBootstrap.jsx'
 import { RedirectIfAuthed, RequireRole } from './components/auth/RequireRole.jsx'
 import { HomeAspirantePage } from './pages/auth/HomeAspirantePage.jsx'
