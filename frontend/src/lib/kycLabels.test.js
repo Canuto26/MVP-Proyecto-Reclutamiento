@@ -50,4 +50,14 @@ test('formatKycWhen marca el mismo día como Hoy', () => {
   const label = formatKycWhen(now.toISOString())
   assert.ok(label.startsWith('Hoy · '))
   assert.equal(formatKycWhen(null), '')
+  assert.equal(formatKycWhen('no-es-fecha'), '')
+})
+
+test('CTA y rutas cubren verificado vs sin solicitud', () => {
+  assert.equal(kycCtaLabel(undefined), 'Solicitar verificación')
+  assert.equal(kycSourceLabel('linkedin'), 'LinkedIn')
+  assert.equal(kycSourceLabel('github'), 'GitHub')
+  assert.equal(kycEntryPath(undefined), '/kyc')
+  assert.equal(isOpenKyc('verificado'), false)
+  assert.equal(isResolvedKyc('rechazado'), true)
 })

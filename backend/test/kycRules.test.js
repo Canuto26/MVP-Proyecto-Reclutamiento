@@ -49,6 +49,31 @@ test('sin perfil mínimo o sin evidencia → rechazado', () => {
   assert.equal(noEvidence.reason, REJECTION.EVIDENCE)
 })
 
+test('vía linkedin OK → verificado', () => {
+  const result = evaluateKycRules({
+    ...ready,
+    source: 'linkedin',
+    payload: {
+      linkedin: { status: 'ok', slug: 'ana' },
+      github: { status: 'not_requested' },
+    },
+  })
+  assert.equal(result.status, 'verificado')
+})
+
+test('vía externa sin ninguna consulta ok → rechazado por enlaces', () => {
+  const result = evaluateKycRules({
+    ...ready,
+    source: 'mixta',
+    payload: {
+      linkedin: { status: 'unavailable' },
+      github: { status: 'unavailable' },
+    },
+  })
+  assert.equal(result.status, 'rechazado')
+  assert.equal(result.reason, REJECTION.LINKS)
+})
+
 test('fuente OK pero sin identidad parseable → rechazado por enlaces', () => {
   const result = evaluateKycRules({
     ...ready,

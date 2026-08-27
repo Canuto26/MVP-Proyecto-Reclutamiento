@@ -13,8 +13,9 @@ const aspEmail = `asp.kyc.${stamp}@apto.test`
 const asp2Email = `asp2.kyc.${stamp}@apto.test`
 const asp3Email = `asp3.kyc.${stamp}@apto.test`
 const asp4Email = `asp4.kyc.${stamp}@apto.test`
+const asp5Email = `asp5.kyc.${stamp}@apto.test`
 const recEmail = `rec.kyc.${stamp}@apto.test`
-const createdEmails = [aspEmail, asp2Email, asp3Email, asp4Email, recEmail]
+const createdEmails = [aspEmail, asp2Email, asp3Email, asp4Email, asp5Email, recEmail]
 const missingUuid = '00000000-0000-4000-8000-000000000000'
 
 let server
@@ -23,6 +24,7 @@ let aspToken
 let asp2Token
 let asp3Token
 let asp4Token
+let asp5Token
 let recToken
 
 async function request(path, { method = 'GET', body, token } = {}) {
@@ -147,6 +149,23 @@ before(async () => {
   assert.equal(asp4.status, 201)
   asp4Token = asp4.data.token
 
+  const asp5 = await request('/api/v1/auth/register', {
+    method: 'POST',
+    body: {
+      email: asp5Email,
+      password,
+      role: 'aspirante',
+      consentAccepted: true,
+      aspirante: {
+        fullName: 'Elena Prueba KYC',
+        academicStatus: 'estudiante',
+        program: 'Ingeniería de Sistemas — Ubaté',
+      },
+    },
+  })
+  assert.equal(asp5.status, 201)
+  asp5Token = asp5.data.token
+
   const rec = await request('/api/v1/auth/register', {
     method: 'POST',
     body: {
@@ -199,6 +218,9 @@ describe('API KYC', { concurrency: false }, () => {
 
     const noAuth = await request('/api/v1/aspirante/kyc/solicitar', { method: 'POST', body: {} })
     assert.equal(noAuth.status, 401)
+
+    const noAuthGet = await request('/api/v1/aspirante/kyc')
+    assert.equal(noAuthGet.status, 401)
   })
 
   test('GET /kyc sin solicitudes → verification null y no_solicitado', async () => {
@@ -210,6 +232,22 @@ describe('API KYC', { concurrency: false }, () => {
 
   test('POST listo: 201 verificado, GET propio, duplicado 409, fallback 422', async () => {
     await makeReadyForKyc(aspToken)
+
+    const badUrl = await request('/api/v1/aspirante/kyc/solicitar', {
+      method: 'POST',
+      token: aspToken,
+      body: { githubUrl: 'github.com/ana' },
+    })
+    assert.equal(badUrl.status, 400)
+    assert.equal(badUrl.data.error.code, 'VALIDATION_ERROR')
+
+    const badSources = await request('/api/v1/aspirante/kyc/solicitar', {
+      method: 'POST',
+      token: aspToken,
+      body: { sources: ['twitter'] },
+    })
+    assert.equal(badSources.status, 400)
+    assert.equal(badSources.data.error.code, 'VALIDATION_ERROR')
 
     const created = await request('/api/v1/aspirante/kyc/solicitar', {
       method: 'POST',
@@ -247,6 +285,10 @@ describe('API KYC', { concurrency: false }, () => {
     const profile = await request('/api/v1/aspirante/perfil', { token: aspToken })
     assert.equal(profile.data.kycStatus, 'verificado')
     assert.equal(profile.data.profile.linkedinUrl, 'https://linkedin.com/in/ana-kyc')
+
+    const me = await request('/api/v1/auth/me', { token: aspToken })
+    assert.equal(me.status, 200)
+    assert.equal(me.data.profileSummary.kycStatus, 'verificado')
 
     const again = await request('/api/v1/aspirante/kyc/solicitar', {
       method: 'POST',
@@ -332,6 +374,8 @@ describe('API KYC', { concurrency: false }, () => {
     assert.equal(rejected.data.verification.source, 'github')
     assert.equal(rejected.data.verification.rejectionReason, 'Enlaces inválidos o inaccesibles')
     assert.ok(rejected.data.verification.resolvedAt)
+    assert.equal(rejected.data.verification.resultPayload, undefined)
+    assert.ok(rejected.data.verification.checks.some((item) => item.code === 'accessible_identity' && !item.passed))
 
     const profile = await request('/api/v1/aspirante/perfil', { token: asp4Token })
     assert.equal(profile.data.kycStatus, 'rechazado')
@@ -353,5 +397,81 @@ describe('API KYC', { concurrency: false }, () => {
     assert.equal(history.status, 200)
     assert.equal(history.data.kycStatus, 'verificado')
     assert.equal(history.data.history.length, 2)
+  })
+
+  test('solicitud abierta heredada: 409 KYC_ALREADY_PENDING; fallback interno verifica', async () => {
+    await makeReadyForKyc(asp5Token)
+    const profile = await request('/api/v1/aspirante/perfil', { token: asp5Token })
+    assert.equal(profile.status, 200)
+
+    const inserted = await pool.query(
+      `INSERT INTO kyc_verifications (aspirant_profile_id, status, source)
+       VALUES ($1, 'pendiente', 'mixta')
+       RETURNING id`,
+      [profile.data.profile.id],
+    )
+    const openId = inserted.rows[0].id
+
+    const listed = await request('/api/v1/aspirante/kyc', { token: asp5Token })
+    assert.equal(listed.status, 200)
+    assert.equal(listed.data.kycStatus, 'pendiente')
+    assert.equal(listed.data.verification.resultPayload, undefined)
+
+    const blocked = await request('/api/v1/aspirante/kyc/solicitar', {
+      method: 'POST',
+      token: asp5Token,
+      body: { preferInternal: true },
+    })
+    assert.equal(blocked.status, 409)
+    assert.equal(blocked.data.error.code, 'KYC_ALREADY_PENDING')
+
+    const fallback = await request(`/api/v1/aspirante/kyc/${openId}/fallback`, {
+      method: 'POST',
+      token: asp5Token,
+    })
+    assert.equal(fallback.status, 200, JSON.stringify(fallback.data))
+    assert.equal(fallback.data.verification.status, 'verificado')
+    assert.equal(fallback.data.verification.source, 'interna')
+    assert.ok(fallback.data.verification.resolvedAt)
+    assert.equal(fallback.data.verification.resultPayload, undefined)
+
+    const after = await request('/api/v1/aspirante/perfil', { token: asp5Token })
+    assert.equal(after.data.kycStatus, 'verificado')
+  })
+
+  test('solo LinkedIn con stub OK → verificado fuente linkedin', async () => {
+    const email = `asp.li.${stamp}@apto.test`
+    createdEmails.push(email)
+    const registered = await request('/api/v1/auth/register', {
+      method: 'POST',
+      body: {
+        email,
+        password,
+        role: 'aspirante',
+        consentAccepted: true,
+        aspirante: {
+          fullName: 'Laura LinkedIn KYC',
+          academicStatus: 'estudiante',
+          program: 'Ingeniería de Sistemas — Ubaté',
+        },
+      },
+    })
+    assert.equal(registered.status, 201)
+    const token = registered.data.token
+    await makeReadyForKyc(token)
+
+    const created = await request('/api/v1/aspirante/kyc/solicitar', {
+      method: 'POST',
+      token,
+      body: {
+        sources: ['linkedin'],
+        linkedinUrl: 'https://linkedin.com/in/laura-kyc',
+      },
+    })
+    assert.equal(created.status, 201, JSON.stringify(created.data))
+    assert.equal(created.data.verification.status, 'verificado')
+    assert.equal(created.data.verification.source, 'linkedin')
+    assert.equal(created.data.verification.consultation.linkedin, 'ok')
+    assert.equal(created.data.verification.consultation.github, 'not_requested')
   })
 })
