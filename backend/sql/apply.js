@@ -16,7 +16,7 @@ try {
     console.log(`Aplicado ${name}`)
   }
 } catch (error) {
-  console.error('No se pudo aplicar el esquema Auth:', error.message)
+    console.error('No se pudo aplicar el esquema SQL:', error.message)
   process.exitCode = 1
 } finally {
   await pool.end()
