@@ -1,6 +1,6 @@
 -- 3.3.1 día 1 — solicitudes KYC (ER 2.2.1, incremento 3)
 -- no_solicitado no se guarda: se deriva cuando el perfil no tiene filas.
--- Resolución verificado/rechazado y llamadas externas: 3.3.2 / 3.3.3.
+-- Consulta de fuentes (stubs): 3.3.2. Resolución verificado/rechazado: 3.3.3.
 
 CREATE TABLE IF NOT EXISTS kyc_verifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

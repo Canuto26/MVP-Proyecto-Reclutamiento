@@ -3,7 +3,7 @@ import { sendError } from '../http.js'
 import { requireAuth } from '../auth/requireAuth.js'
 import { requireRole } from '../auth/requireRole.js'
 import { ProfileError } from '../profile/errors.js'
-import { getOwnKyc, getOwnKycById, requestKyc } from './kyc.service.js'
+import { getOwnKyc, getOwnKycById, requestInternalFallback, requestKyc } from './kyc.service.js'
 
 export const kycRouter = Router()
 
@@ -40,6 +40,13 @@ kycRouter.get(
   ...aspirante(async (req, res) => {
     const history = req.query.history === 'true' || req.query.history === '1'
     res.json(await getOwnKyc(req.user, { history }))
+  }),
+)
+
+kycRouter.post(
+  '/aspirante/kyc/:id/fallback',
+  ...aspirante(async (req, res) => {
+    res.json(await requestInternalFallback(req.user, req.params.id))
   }),
 )
 

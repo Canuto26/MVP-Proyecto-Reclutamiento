@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "test": "node --test --test-timeout=30000 test/completeness.test.js test/kycStatus.test.js && node --test --test-timeout=30000 test/auth.test.js && node --test --test-timeout=30000 test/profile.test.js && node --test --test-timeout=30000 test/kyc.test.js",
+    "test": "node --test --test-timeout=30000 test/completeness.test.js test/kycStatus.test.js test/sources.stub.test.js test/kycRules.test.js && node --test --test-timeout=30000 test/auth.test.js && node --test --test-timeout=30000 test/profile.test.js && node --test --test-timeout=30000 test/kyc.test.js",
     "db:migrate": "node sql/apply.js"
   },
   "keywords": [],

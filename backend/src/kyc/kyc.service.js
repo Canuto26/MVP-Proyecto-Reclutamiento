@@ -3,6 +3,8 @@ import { listChildren } from '../profile/children.service.js'
 import { computeCompleteness } from '../profile/completeness.js'
 import { ProfileError, fieldError, requireJsonObject } from '../profile/errors.js'
 import { KYC_SOURCES, kycStatusFromLatest, PROFILE_KYC_NONE } from './kycStatus.js'
+import { evaluateKycRules } from './rules.js'
+import { consultExternalSources, publicConsultation } from './sources.js'
 
 export { KYC_ROW_STATUSES, KYC_SOURCES, PROFILE_KYC_NONE, kycStatusFromLatest } from './kycStatus.js'
 
@@ -43,8 +45,21 @@ function optionalHttpUrl(value, field, details) {
   return normalized
 }
 
+function asPayload(value) {
+  if (!value) return null
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value)
+    } catch {
+      return null
+    }
+  }
+  return value
+}
+
 function mapVerification(row) {
   if (!row) return null
+  const payload = asPayload(row.result_payload)
   return {
     id: row.id,
     status: row.status,
@@ -52,6 +67,26 @@ function mapVerification(row) {
     requestedAt: row.requested_at,
     resolvedAt: row.resolved_at,
     rejectionReason: row.rejection_reason ?? null,
+    consultation: publicConsultation(payload),
+    checks: payload?.rules?.checks || null,
+  }
+}
+
+function applyRules(decided, completeness) {
+  const verdict = evaluateKycRules({
+    readyForKyc: completeness.readyForKyc,
+    flags: completeness.flags,
+    source: decided.source,
+    payload: decided.payload,
+  })
+  return {
+    status: verdict.status,
+    source: decided.source,
+    payload: {
+      ...decided.payload,
+      rules: { checks: verdict.checks, decidedAt: new Date().toISOString() },
+    },
+    rejectionReason: verdict.reason,
   }
 }
 
@@ -66,7 +101,7 @@ async function getAspirantRow(userId) {
 
 export async function getLatestKycForProfile(profileId) {
   const result = await pool.query(
-    `SELECT id, status, source, rejection_reason, requested_at, resolved_at
+    `SELECT id, status, source, rejection_reason, requested_at, resolved_at, result_payload
      FROM kyc_verifications
      WHERE aspirant_profile_id = $1
      ORDER BY requested_at DESC
@@ -79,6 +114,49 @@ export async function getLatestKycForProfile(profileId) {
 export async function getProfileKycStatus(profileId) {
   const latest = await getLatestKycForProfile(profileId)
   return kycStatusFromLatest(latest)
+}
+
+function skippedPayload(reason) {
+  return {
+    reason,
+    linkedin: { status: 'skipped' },
+    github: { status: 'skipped' },
+    fallbackSuggested: false,
+    externalUnavailable: false,
+  }
+}
+
+async function consultAndDecide(intent, profile) {
+  if (intent.source === 'interna') {
+    return {
+      status: 'en_revision_interna',
+      source: 'interna',
+      payload: skippedPayload('prefer_internal_or_no_urls'),
+    }
+  }
+
+  const wantLinkedin = intent.source === 'linkedin' || intent.source === 'mixta'
+  const wantGithub = intent.source === 'github' || intent.source === 'mixta'
+  const consult = await consultExternalSources({
+    wantLinkedin,
+    wantGithub,
+    linkedinUrl: profile.linkedin_url,
+    githubUrl: profile.github_url,
+  })
+
+  const payload = {
+    linkedin: consult.linkedin,
+    github: consult.github,
+    fallbackSuggested: consult.fallbackSuggested,
+    externalUnavailable: consult.allFailed,
+    consultedAt: new Date().toISOString(),
+  }
+
+  if (consult.allFailed) {
+    return { status: 'en_revision_interna', source: 'interna', payload }
+  }
+
+  return { status: 'pendiente', source: intent.source, payload }
 }
 
 function parseSources(raw, details) {
@@ -149,6 +227,9 @@ export async function requestKyc(user, rawBody) {
   }
 
   const latest = await getLatestKycForProfile(row.id)
+  if (latest?.status === 'verificado') {
+    throw new ProfileError(409, 'KYC_ALREADY_VERIFIED', 'Tu perfil ya está verificado.')
+  }
   if (latest && OPEN_STATUSES.includes(latest.status)) {
     throw new ProfileError(
       409,
@@ -197,13 +278,22 @@ export async function requestKyc(user, rawBody) {
     githubUrl,
     profile: row,
   })
+  const decided = await consultAndDecide(intent, row)
+  const resolved = applyRules(decided, completeness)
 
   try {
     const inserted = await pool.query(
-      `INSERT INTO kyc_verifications (aspirant_profile_id, status, source)
-       VALUES ($1, $2, $3)
-       RETURNING id, status, source, rejection_reason, requested_at, resolved_at`,
-      [row.id, intent.status, intent.source],
+      `INSERT INTO kyc_verifications
+         (aspirant_profile_id, status, source, rejection_reason, resolved_at, result_payload)
+       VALUES ($1, $2, $3, $4, NOW(), $5::jsonb)
+       RETURNING id, status, source, rejection_reason, requested_at, resolved_at, result_payload`,
+      [
+        row.id,
+        resolved.status,
+        resolved.source,
+        resolved.rejectionReason,
+        JSON.stringify(resolved.payload),
+      ],
     )
     return { verification: mapVerification(inserted.rows[0]) }
   } catch (error) {
@@ -228,7 +318,7 @@ export async function getOwnKyc(user, { history = false } = {}) {
   if (!history) return payload
 
   const listed = await pool.query(
-    `SELECT id, status, source, rejection_reason, requested_at, resolved_at
+    `SELECT id, status, source, rejection_reason, requested_at, resolved_at, result_payload
      FROM kyc_verifications
      WHERE aspirant_profile_id = $1
      ORDER BY requested_at DESC`,
@@ -242,7 +332,7 @@ export async function getOwnKycById(user, id) {
   const verificationId = requireUuid(id)
   const row = await getAspirantRow(user.id)
   const result = await pool.query(
-    `SELECT id, status, source, rejection_reason, requested_at, resolved_at
+    `SELECT id, status, source, rejection_reason, requested_at, resolved_at, result_payload
      FROM kyc_verifications
      WHERE id = $1 AND aspirant_profile_id = $2`,
     [verificationId, row.id],
@@ -252,4 +342,66 @@ export async function getOwnKycById(user, id) {
     throw new ProfileError(404, 'NOT_FOUND', 'No se encontró el recurso.')
   }
   return { verification: mapVerification(verification) }
+}
+
+export async function requestInternalFallback(user, id) {
+  const verificationId = requireUuid(id)
+  const row = await getAspirantRow(user.id)
+  const current = await pool.query(
+    `SELECT id, status, source, rejection_reason, requested_at, resolved_at, result_payload
+     FROM kyc_verifications
+     WHERE id = $1 AND aspirant_profile_id = $2`,
+    [verificationId, row.id],
+  )
+  const verification = current.rows[0]
+  if (!verification) {
+    throw new ProfileError(404, 'NOT_FOUND', 'No se encontró el recurso.')
+  }
+  if (!OPEN_STATUSES.includes(verification.status)) {
+    throw new ProfileError(
+      422,
+      'KYC_NOT_FALLBACK_ELIGIBLE',
+      'Esta solicitud ya tiene un resultado y no puede pasar a revisión interna.',
+    )
+  }
+
+  const children = await listChildren(row.id)
+  const completeness = computeCompleteness({
+    headline: row.headline,
+    primarySpecialty: row.primary_specialty,
+    availabilityStatus: row.availability_status,
+    competencyCount: children.competencies.length,
+    experienceCount: children.experiences.length,
+    certificationCount: children.certifications.length,
+  })
+  const previous = asPayload(verification.result_payload) || {}
+  const nextPayload = {
+    ...previous,
+    fallbackRequested: true,
+    fallbackSuggested: true,
+  }
+  const resolved = applyRules(
+    { status: 'en_revision_interna', source: 'interna', payload: nextPayload },
+    completeness,
+  )
+
+  const updated = await pool.query(
+    `UPDATE kyc_verifications
+     SET status = $3,
+         source = $4,
+         rejection_reason = $5,
+         resolved_at = NOW(),
+         result_payload = $6::jsonb
+     WHERE id = $1 AND aspirant_profile_id = $2
+     RETURNING id, status, source, rejection_reason, requested_at, resolved_at, result_payload`,
+    [
+      verificationId,
+      row.id,
+      resolved.status,
+      resolved.source,
+      resolved.rejectionReason,
+      JSON.stringify(resolved.payload),
+    ],
+  )
+  return { verification: mapVerification(updated.rows[0]) }
 }

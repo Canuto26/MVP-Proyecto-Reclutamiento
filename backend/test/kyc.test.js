@@ -11,14 +11,18 @@ const stamp = Date.now()
 const password = 'ClaveAuth15'
 const aspEmail = `asp.kyc.${stamp}@apto.test`
 const asp2Email = `asp2.kyc.${stamp}@apto.test`
+const asp3Email = `asp3.kyc.${stamp}@apto.test`
+const asp4Email = `asp4.kyc.${stamp}@apto.test`
 const recEmail = `rec.kyc.${stamp}@apto.test`
-const createdEmails = [aspEmail, asp2Email, recEmail]
+const createdEmails = [aspEmail, asp2Email, asp3Email, asp4Email, recEmail]
 const missingUuid = '00000000-0000-4000-8000-000000000000'
 
 let server
 let baseUrl
 let aspToken
 let asp2Token
+let asp3Token
+let asp4Token
 let recToken
 
 async function request(path, { method = 'GET', body, token } = {}) {
@@ -109,6 +113,40 @@ before(async () => {
   assert.equal(asp2.status, 201)
   asp2Token = asp2.data.token
 
+  const asp3 = await request('/api/v1/auth/register', {
+    method: 'POST',
+    body: {
+      email: asp3Email,
+      password,
+      role: 'aspirante',
+      consentAccepted: true,
+      aspirante: {
+        fullName: 'Carla Prueba KYC',
+        academicStatus: 'estudiante',
+        program: 'Ingeniería de Sistemas — Ubaté',
+      },
+    },
+  })
+  assert.equal(asp3.status, 201)
+  asp3Token = asp3.data.token
+
+  const asp4 = await request('/api/v1/auth/register', {
+    method: 'POST',
+    body: {
+      email: asp4Email,
+      password,
+      role: 'aspirante',
+      consentAccepted: true,
+      aspirante: {
+        fullName: 'Diego Prueba KYC',
+        academicStatus: 'egresado',
+        program: 'Ingeniería de Sistemas — Ubaté',
+      },
+    },
+  })
+  assert.equal(asp4.status, 201)
+  asp4Token = asp4.data.token
+
   const rec = await request('/api/v1/auth/register', {
     method: 'POST',
     body: {
@@ -170,7 +208,7 @@ describe('API KYC', { concurrency: false }, () => {
     assert.equal(result.data.kycStatus, 'no_solicitado')
   })
 
-  test('POST listo: 201 pendiente, GET propio, perfil deriva pendiente, duplicado 409', async () => {
+  test('POST listo: 201 verificado, GET propio, duplicado 409, fallback 422', async () => {
     await makeReadyForKyc(aspToken)
 
     const created = await request('/api/v1/aspirante/kyc/solicitar', {
@@ -183,14 +221,20 @@ describe('API KYC', { concurrency: false }, () => {
       },
     })
     assert.equal(created.status, 201, JSON.stringify(created.data))
-    assert.equal(created.data.verification.status, 'pendiente')
+    assert.equal(created.data.verification.status, 'verificado')
     assert.equal(created.data.verification.source, 'mixta')
+    assert.equal(created.data.verification.rejectionReason, null)
+    assert.ok(created.data.verification.resolvedAt)
     assert.equal(created.data.verification.resultPayload, undefined)
+    assert.equal(created.data.verification.consultation.linkedin, 'ok')
+    assert.equal(created.data.verification.consultation.github, 'ok')
+    assert.equal(created.data.verification.consultation.fallbackSuggested, false)
+    assert.ok(created.data.verification.checks.every((item) => item.passed))
     assert.ok(created.data.verification.id)
 
     const listed = await request('/api/v1/aspirante/kyc', { token: aspToken })
     assert.equal(listed.status, 200)
-    assert.equal(listed.data.kycStatus, 'pendiente')
+    assert.equal(listed.data.kycStatus, 'verificado')
     assert.equal(listed.data.verification.id, created.data.verification.id)
     assert.equal(listed.data.verification.resultPayload, undefined)
 
@@ -201,7 +245,7 @@ describe('API KYC', { concurrency: false }, () => {
     assert.equal(byId.data.verification.id, created.data.verification.id)
 
     const profile = await request('/api/v1/aspirante/perfil', { token: aspToken })
-    assert.equal(profile.data.kycStatus, 'pendiente')
+    assert.equal(profile.data.kycStatus, 'verificado')
     assert.equal(profile.data.profile.linkedinUrl, 'https://linkedin.com/in/ana-kyc')
 
     const again = await request('/api/v1/aspirante/kyc/solicitar', {
@@ -210,7 +254,14 @@ describe('API KYC', { concurrency: false }, () => {
       body: {},
     })
     assert.equal(again.status, 409)
-    assert.equal(again.data.error.code, 'KYC_ALREADY_PENDING')
+    assert.equal(again.data.error.code, 'KYC_ALREADY_VERIFIED')
+
+    const fallback = await request(
+      `/api/v1/aspirante/kyc/${created.data.verification.id}/fallback`,
+      { method: 'POST', token: aspToken },
+    )
+    assert.equal(fallback.status, 422)
+    assert.equal(fallback.data.error.code, 'KYC_NOT_FALLBACK_ELIGIBLE')
 
     const foreign = await request(`/api/v1/aspirante/kyc/${created.data.verification.id}`, {
       token: asp2Token,
@@ -225,7 +276,7 @@ describe('API KYC', { concurrency: false }, () => {
     assert.equal(missing.status, 404)
   })
 
-  test('preferInternal crea en_revision_interna', async () => {
+  test('preferInternal con evidencias → verificado por vía interna', async () => {
     await makeReadyForKyc(asp2Token)
     const created = await request('/api/v1/aspirante/kyc/solicitar', {
       method: 'POST',
@@ -233,12 +284,74 @@ describe('API KYC', { concurrency: false }, () => {
       body: { preferInternal: true },
     })
     assert.equal(created.status, 201, JSON.stringify(created.data))
-    assert.equal(created.data.verification.status, 'en_revision_interna')
+    assert.equal(created.data.verification.status, 'verificado')
     assert.equal(created.data.verification.source, 'interna')
+    assert.equal(created.data.verification.consultation.linkedin, 'skipped')
+    assert.equal(created.data.verification.consultation.github, 'skipped')
+    assert.ok(created.data.verification.resolvedAt)
 
     const withHistory = await request('/api/v1/aspirante/kyc?history=true', { token: asp2Token })
     assert.equal(withHistory.status, 200)
     assert.equal(withHistory.data.history.length, 1)
-    assert.equal(withHistory.data.kycStatus, 'en_revision_interna')
+    assert.equal(withHistory.data.kycStatus, 'verificado')
+  })
+
+  test('stubs caídos degradan a interna y verifican sin 502', async () => {
+    await makeReadyForKyc(asp3Token)
+
+    const failed = await request('/api/v1/aspirante/kyc/solicitar', {
+      method: 'POST',
+      token: asp3Token,
+      body: {
+        sources: ['linkedin', 'github'],
+        linkedinUrl: 'https://linkedin.com/in/stub-fail-carla',
+        githubUrl: 'https://github.com/stub-unavailable',
+      },
+    })
+    assert.equal(failed.status, 201, JSON.stringify(failed.data))
+    assert.equal(failed.data.verification.status, 'verificado')
+    assert.equal(failed.data.verification.source, 'interna')
+    assert.equal(failed.data.verification.consultation.externalUnavailable, true)
+    assert.equal(failed.data.verification.consultation.fallbackSuggested, true)
+    assert.equal(failed.data.verification.resultPayload, undefined)
+  })
+
+  test('enlace GitHub sin identidad → rechazado; reintento con URL válida → verificado', async () => {
+    await makeReadyForKyc(asp4Token)
+
+    const rejected = await request('/api/v1/aspirante/kyc/solicitar', {
+      method: 'POST',
+      token: asp4Token,
+      body: {
+        sources: ['github'],
+        githubUrl: 'https://github.com/',
+      },
+    })
+    assert.equal(rejected.status, 201, JSON.stringify(rejected.data))
+    assert.equal(rejected.data.verification.status, 'rechazado')
+    assert.equal(rejected.data.verification.source, 'github')
+    assert.equal(rejected.data.verification.rejectionReason, 'Enlaces inválidos o inaccesibles')
+    assert.ok(rejected.data.verification.resolvedAt)
+
+    const profile = await request('/api/v1/aspirante/perfil', { token: asp4Token })
+    assert.equal(profile.data.kycStatus, 'rechazado')
+
+    const retry = await request('/api/v1/aspirante/kyc/solicitar', {
+      method: 'POST',
+      token: asp4Token,
+      body: {
+        sources: ['github'],
+        githubUrl: 'https://github.com/diego-kyc',
+      },
+    })
+    assert.equal(retry.status, 201, JSON.stringify(retry.data))
+    assert.equal(retry.data.verification.status, 'verificado')
+    assert.equal(retry.data.verification.source, 'github')
+    assert.notEqual(retry.data.verification.id, rejected.data.verification.id)
+
+    const history = await request('/api/v1/aspirante/kyc?history=true', { token: asp4Token })
+    assert.equal(history.status, 200)
+    assert.equal(history.data.kycStatus, 'verificado')
+    assert.equal(history.data.history.length, 2)
   })
 })
