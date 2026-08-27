@@ -1,4 +1,5 @@
 import { pool } from '../db.js'
+import { getProfileKycStatus } from '../kyc/kyc.service.js'
 import { computeCompleteness } from './completeness.js'
 import { listChildren } from './children.service.js'
 import { ProfileError, fieldError, requireJsonObject } from './errors.js'
@@ -116,7 +117,7 @@ export async function getAspirantProfile(user) {
     readyForKyc: completeness.readyForKyc,
     tier: completeness.tier,
     flags: completeness.flags,
-    kycStatus: 'no_solicitado',
+    kycStatus: await getProfileKycStatus(row.id),
     competencies: children.competencies,
     experiences: children.experiences,
     certifications: children.certifications,

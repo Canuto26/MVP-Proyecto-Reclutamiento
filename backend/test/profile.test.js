@@ -342,4 +342,29 @@ describe('API Perfiles', { concurrency: false }, () => {
     assert.equal(patched.data.profile.orgType, 'startup')
     assert.equal(patched.data.profile.websiteUrl, 'https://example.com')
   })
+
+  test('kycStatus se deriva de la última fila; sin filas sigue no_solicitado', async () => {
+    const empty = await request('/api/v1/aspirante/perfil', { token: asp2Token })
+    assert.equal(empty.data.kycStatus, 'no_solicitado')
+
+    const profile = await pool.query(
+      `SELECT ap.id
+       FROM aspirant_profiles ap
+       JOIN users u ON u.id = ap.user_id
+       WHERE u.email = $1`,
+      [asp2Email],
+    )
+    await pool.query(
+      `INSERT INTO kyc_verifications (aspirant_profile_id, status, source)
+       VALUES ($1, 'pendiente', 'interna')`,
+      [profile.rows[0].id],
+    )
+
+    const pending = await request('/api/v1/aspirante/perfil', { token: asp2Token })
+    assert.equal(pending.status, 200)
+    assert.equal(pending.data.kycStatus, 'pendiente')
+
+    const me = await request('/api/v1/auth/me', { token: asp2Token })
+    assert.equal(me.data.profileSummary.kycStatus, 'pendiente')
+  })
 })

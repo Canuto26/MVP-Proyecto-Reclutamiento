@@ -2,7 +2,7 @@
 -- Las tablas users / aspirant_profiles / recruiter_profiles ya existen (001_auth.sql).
 -- Este archivo añade hijos 1:N del aspirante y CHECK de catálogos.
 -- completeness_pct: el recálculo (básico / completo mínimo) es de 3.2.2.
--- Fuera de alcance: kyc_verifications (3.3), recruiter_interests (3.4).
+-- recruiter_interests queda para 3.4. kyc_verifications: 004_kyc.sql (3.3.1).
 
 CREATE TABLE IF NOT EXISTS aspirant_competencies (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
