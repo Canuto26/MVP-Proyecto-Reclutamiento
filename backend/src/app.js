@@ -1,6 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import { authRouter } from './auth/auth.routes.js'
+import { kycRouter } from './kyc/kyc.routes.js'
 import { profileRouter } from './profile/profile.routes.js'
 import { pingDb } from './db.js'
 import { sendError } from './http.js'
@@ -31,6 +32,7 @@ export function createApp() {
   })
 
   app.use('/api/v1/auth', authRouter)
+  app.use('/api/v1', kycRouter)
   app.use('/api/v1', profileRouter)
 
   app.use((req, res) => {

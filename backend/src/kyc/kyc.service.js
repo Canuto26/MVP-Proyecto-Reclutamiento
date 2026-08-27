@@ -1,11 +1,72 @@
 import { pool } from '../db.js'
-import { kycStatusFromLatest } from './kycStatus.js'
+import { listChildren } from '../profile/children.service.js'
+import { computeCompleteness } from '../profile/completeness.js'
+import { ProfileError, fieldError, requireJsonObject } from '../profile/errors.js'
+import { KYC_SOURCES, kycStatusFromLatest, PROFILE_KYC_NONE } from './kycStatus.js'
 
 export { KYC_ROW_STATUSES, KYC_SOURCES, PROFILE_KYC_NONE, kycStatusFromLatest } from './kycStatus.js'
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+const OPEN_STATUSES = ['pendiente', 'en_revision_interna']
+
+const INCOMPLETE_HINTS = [
+  ['hasHeadline', 'headline', 'Completa el resumen profesional.'],
+  ['hasSpecialty', 'primarySpecialty', 'Indica tu especialidad.'],
+  ['hasAvailability', 'availabilityStatus', 'Indica tu disponibilidad.'],
+  ['hasCompetency', 'competencies', 'Agrega al menos una competencia.'],
+  ['hasEvidence', 'evidence', 'Agrega experiencia o una certificación.'],
+]
+
+function requireUuid(id) {
+  if (!UUID_RE.test(String(id || ''))) {
+    throw new ProfileError(404, 'NOT_FOUND', 'No se encontró el recurso.')
+  }
+  return id
+}
+
+function trimOrNull(value) {
+  if (value === undefined) return undefined
+  if (value === null) return null
+  const text = String(value).trim()
+  return text === '' ? null : text
+}
+
+function optionalHttpUrl(value, field, details) {
+  const normalized = trimOrNull(value)
+  if (normalized === undefined) return undefined
+  if (normalized === null) return null
+  if (!/^https?:\/\/.+/i.test(normalized)) {
+    details.push(fieldError(field, 'Ingresa una URL que empiece por http:// o https://.'))
+  }
+  return normalized
+}
+
+function mapVerification(row) {
+  if (!row) return null
+  return {
+    id: row.id,
+    status: row.status,
+    source: row.source,
+    requestedAt: row.requested_at,
+    resolvedAt: row.resolved_at,
+    rejectionReason: row.rejection_reason ?? null,
+  }
+}
+
+async function getAspirantRow(userId) {
+  const result = await pool.query(`SELECT * FROM aspirant_profiles WHERE user_id = $1`, [userId])
+  const row = result.rows[0]
+  if (!row) {
+    throw new ProfileError(404, 'PROFILE_NOT_FOUND', 'No se encontró el perfil.')
+  }
+  return row
+}
+
 export async function getLatestKycForProfile(profileId) {
   const result = await pool.query(
-    `SELECT id, status, source, requested_at, resolved_at
+    `SELECT id, status, source, rejection_reason, requested_at, resolved_at
      FROM kyc_verifications
      WHERE aspirant_profile_id = $1
      ORDER BY requested_at DESC
@@ -18,4 +79,177 @@ export async function getLatestKycForProfile(profileId) {
 export async function getProfileKycStatus(profileId) {
   const latest = await getLatestKycForProfile(profileId)
   return kycStatusFromLatest(latest)
+}
+
+function parseSources(raw, details) {
+  if (raw === undefined) return undefined
+  if (!Array.isArray(raw)) {
+    details.push(fieldError('sources', 'Indica las fuentes en una lista.'))
+    return []
+  }
+  const sources = []
+  for (const item of raw) {
+    const value = String(item || '').trim().toLowerCase()
+    if (value && !KYC_SOURCES.includes(value) && value !== 'linkedin' && value !== 'github') {
+      details.push(fieldError('sources', 'Las fuentes válidas son linkedin y github.'))
+      break
+    }
+    if (value === 'linkedin' || value === 'github') sources.push(value)
+  }
+  return [...new Set(sources)]
+}
+
+function resolveIntent({ preferInternal, sources, linkedinUrl, githubUrl, profile }) {
+  if (preferInternal) {
+    return { status: 'en_revision_interna', source: 'interna' }
+  }
+
+  const explicit = Array.isArray(sources) ? sources : []
+  const wantsLinkedin = explicit.includes('linkedin')
+  const wantsGithub = explicit.includes('github')
+  if (explicit.length > 0) {
+    if (wantsLinkedin && wantsGithub) return { status: 'pendiente', source: 'mixta' }
+    if (wantsLinkedin) return { status: 'pendiente', source: 'linkedin' }
+    if (wantsGithub) return { status: 'pendiente', source: 'github' }
+  }
+
+  const linkedin = linkedinUrl !== undefined ? linkedinUrl : profile.linkedin_url
+  const github = githubUrl !== undefined ? githubUrl : profile.github_url
+  if (linkedin && github) return { status: 'pendiente', source: 'mixta' }
+  if (linkedin) return { status: 'pendiente', source: 'linkedin' }
+  if (github) return { status: 'pendiente', source: 'github' }
+  return { status: 'en_revision_interna', source: 'interna' }
+}
+
+export async function requestKyc(user, rawBody) {
+  const body = rawBody == null ? {} : rawBody
+  requireJsonObject(body)
+
+  const row = await getAspirantRow(user.id)
+  const children = await listChildren(row.id)
+  const completeness = computeCompleteness({
+    headline: row.headline,
+    primarySpecialty: row.primary_specialty,
+    availabilityStatus: row.availability_status,
+    competencyCount: children.competencies.length,
+    experienceCount: children.experiences.length,
+    certificationCount: children.certifications.length,
+  })
+
+  if (!completeness.readyForKyc) {
+    const details = INCOMPLETE_HINTS.filter(([flag]) => !completeness.flags[flag]).map(
+      ([, field, message]) => fieldError(field, message),
+    )
+    throw new ProfileError(
+      422,
+      'PROFILE_INCOMPLETE',
+      'Completa el perfil mínimo antes de solicitar verificación.',
+      details,
+    )
+  }
+
+  const latest = await getLatestKycForProfile(row.id)
+  if (latest && OPEN_STATUSES.includes(latest.status)) {
+    throw new ProfileError(
+      409,
+      'KYC_ALREADY_PENDING',
+      'Ya tienes una solicitud de verificación en curso.',
+    )
+  }
+
+  const details = []
+  if (body.preferInternal !== undefined && typeof body.preferInternal !== 'boolean') {
+    details.push(fieldError('preferInternal', 'Indica si prefieres verificación interna.'))
+  }
+  const sources = parseSources(body.sources, details)
+  const linkedinUrl = optionalHttpUrl(body.linkedinUrl, 'linkedinUrl', details)
+  const githubUrl = optionalHttpUrl(body.githubUrl, 'githubUrl', details)
+  if (details.length > 0) {
+    throw new ProfileError(400, 'VALIDATION_ERROR', 'Revisa los datos enviados.', details)
+  }
+
+  const urlUpdates = []
+  const urlValues = []
+  if (linkedinUrl !== undefined) {
+    urlValues.push(linkedinUrl)
+    urlUpdates.push(`linkedin_url = $${urlValues.length}`)
+  }
+  if (githubUrl !== undefined) {
+    urlValues.push(githubUrl)
+    urlUpdates.push(`github_url = $${urlValues.length}`)
+  }
+  if (urlUpdates.length > 0) {
+    urlValues.push(row.id)
+    await pool.query(
+      `UPDATE aspirant_profiles
+       SET ${urlUpdates.join(', ')}, updated_at = NOW()
+       WHERE id = $${urlValues.length}`,
+      urlValues,
+    )
+    if (linkedinUrl !== undefined) row.linkedin_url = linkedinUrl
+    if (githubUrl !== undefined) row.github_url = githubUrl
+  }
+
+  const intent = resolveIntent({
+    preferInternal: body.preferInternal === true,
+    sources,
+    linkedinUrl,
+    githubUrl,
+    profile: row,
+  })
+
+  try {
+    const inserted = await pool.query(
+      `INSERT INTO kyc_verifications (aspirant_profile_id, status, source)
+       VALUES ($1, $2, $3)
+       RETURNING id, status, source, rejection_reason, requested_at, resolved_at`,
+      [row.id, intent.status, intent.source],
+    )
+    return { verification: mapVerification(inserted.rows[0]) }
+  } catch (error) {
+    if (error.code === '23505') {
+      throw new ProfileError(
+        409,
+        'KYC_ALREADY_PENDING',
+        'Ya tienes una solicitud de verificación en curso.',
+      )
+    }
+    throw error
+  }
+}
+
+export async function getOwnKyc(user, { history = false } = {}) {
+  const row = await getAspirantRow(user.id)
+  const latest = await getLatestKycForProfile(row.id)
+  const payload = {
+    verification: mapVerification(latest),
+    kycStatus: kycStatusFromLatest(latest),
+  }
+  if (!history) return payload
+
+  const listed = await pool.query(
+    `SELECT id, status, source, rejection_reason, requested_at, resolved_at
+     FROM kyc_verifications
+     WHERE aspirant_profile_id = $1
+     ORDER BY requested_at DESC`,
+    [row.id],
+  )
+  payload.history = listed.rows.map(mapVerification)
+  return payload
+}
+
+export async function getOwnKycById(user, id) {
+  const verificationId = requireUuid(id)
+  const row = await getAspirantRow(user.id)
+  const result = await pool.query(
+    `SELECT id, status, source, rejection_reason, requested_at, resolved_at
+     FROM kyc_verifications
+     WHERE id = $1 AND aspirant_profile_id = $2`,
+    [verificationId, row.id],
+  )
+  const verification = result.rows[0]
+  if (!verification) {
+    throw new ProfileError(404, 'NOT_FOUND', 'No se encontró el recurso.')
+  }
+  return { verification: mapVerification(verification) }
 }
