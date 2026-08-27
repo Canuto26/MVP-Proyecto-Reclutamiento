@@ -1,7 +1,7 @@
 import { pool } from '../db.js'
 import { computeCompleteness } from './completeness.js'
 import { listChildren } from './children.service.js'
-import { ProfileError, fieldError } from './errors.js'
+import { ProfileError, fieldError, requireJsonObject } from './errors.js'
 
 export { ProfileError }
 
@@ -115,6 +115,7 @@ export async function getAspirantProfile(user) {
     completenessPct: completeness.completenessPct,
     readyForKyc: completeness.readyForKyc,
     tier: completeness.tier,
+    flags: completeness.flags,
     kycStatus: 'no_solicitado',
     competencies: children.competencies,
     experiences: children.experiences,
@@ -127,6 +128,20 @@ export async function getAspirantProfile(user) {
   }
 }
 
+export async function getAspirantProfileSummary(user) {
+  const payload = await getAspirantProfile(user)
+  return {
+    fullName: payload.profile.fullName,
+    academicStatus: payload.profile.academicStatus,
+    program: payload.profile.program,
+    completenessPct: payload.completenessPct,
+    readyForKyc: payload.readyForKyc,
+    tier: payload.tier,
+    flags: payload.flags,
+    kycStatus: payload.kycStatus,
+  }
+}
+
 export async function getRecruiterProfile(user) {
   const row = await getRecruiterRow(user.id)
   return {
@@ -136,6 +151,7 @@ export async function getRecruiterProfile(user) {
 }
 
 export async function patchAspirantProfile(user, body) {
+  requireJsonObject(body)
   const details = []
   const updates = []
   const values = []
@@ -211,6 +227,7 @@ export async function patchAspirantProfile(user, body) {
 }
 
 export async function patchRecruiterProfile(user, body) {
+  requireJsonObject(body)
   const details = []
   const updates = []
   const values = []

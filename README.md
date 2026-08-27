@@ -51,10 +51,46 @@ npm run db:migrate
 Comprueba la API:
 
 ```powershell
-curl http://localhost:3001/api/v1/health
+curl.exe http://localhost:3001/api/v1/health
 ```
 
 Respuesta esperada: `{"status":"ok","db":"up"}`.
+
+## Perfil propio (API 3.2.2)
+
+Las pantallas P1–P7 se cablean en **3.2.3**. Mientras tanto puedes probar el CRUD con `curl.exe` (en PowerShell, `curl` es otro comando).
+
+```powershell
+# Login (guarda el token)
+$login = curl.exe -s -X POST http://localhost:3001/api/v1/auth/login `
+  -H "Content-Type: application/json" `
+  -d '{"email":"tu-aspirante@correo","password":"tu-clave"}' | ConvertFrom-Json
+$token = $login.token
+
+# Perfil + completitud (flags, readyForKyc, listas de hijos)
+curl.exe -s http://localhost:3001/api/v1/aspirante/perfil `
+  -H "Authorization: Bearer $token"
+
+# Alta de competencia → 201; tope 15 → 422 COMPETENCY_LIMIT
+curl.exe -s -X POST http://localhost:3001/api/v1/aspirante/competencias `
+  -H "Authorization: Bearer $token" -H "Content-Type: application/json" `
+  -d '{"name":"React","level":"intermedio"}'
+
+# Experiencia vigente (endDate null) y certificación por URL
+curl.exe -s -X POST http://localhost:3001/api/v1/aspirante/experiencias `
+  -H "Authorization: Bearer $token" -H "Content-Type: application/json" `
+  -d '{"title":"Practicante","organization":"UCundinamarca","startDate":"2025-01-15","endDate":null}'
+
+curl.exe -s -X POST http://localhost:3001/api/v1/aspirante/certificaciones `
+  -H "Authorization: Bearer $token" -H "Content-Type: application/json" `
+  -d '{"name":"AWS CCP","issuer":"Amazon","yearEarned":2024,"evidenceUrl":"https://example.com/badge"}'
+
+# Recurso inexistente o de otro usuario → 404 NOT_FOUND
+curl.exe -s -X DELETE http://localhost:3001/api/v1/aspirante/competencias/00000000-0000-4000-8000-000000000000 `
+  -H "Authorization: Bearer $token"
+```
+
+`GET /api/v1/auth/me` incluye `completenessPct`, `readyForKyc`, `tier` y `flags` en `profileSummary` (aspirante). El reclutador solo usa `GET|PATCH /api/v1/reclutador/perfil`.
 
 ## Qué no versionar
 

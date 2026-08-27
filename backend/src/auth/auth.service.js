@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { pool } from '../db.js'
 import { hashToken, signAccessToken, toAuthEnvelope } from './jwt.js'
+import { ProfileError } from '../profile/errors.js'
+import { getAspirantProfileSummary } from '../profile/profile.service.js'
 
 export const PROGRAMA_FIJO = 'Ingeniería de Sistemas — Ubaté'
 export const FORGOT_MESSAGE = 'Si el correo existe, recibirás instrucciones.'
@@ -174,20 +176,12 @@ export async function getMe(user) {
   let profileSummary = null
 
   if (user.role === 'aspirante') {
-    const result = await pool.query(
-      `SELECT full_name, academic_status, program
-       FROM aspirant_profiles
-       WHERE user_id = $1`,
-      [user.id],
-    )
-    const row = result.rows[0]
-    profileSummary = row
-      ? {
-          fullName: row.full_name,
-          academicStatus: row.academic_status,
-          program: row.program,
-        }
-      : null
+    try {
+      profileSummary = await getAspirantProfileSummary(user)
+    } catch (error) {
+      if (!(error instanceof ProfileError) || error.status !== 404) throw error
+      profileSummary = null
+    }
   }
 
   if (user.role === 'reclutador') {

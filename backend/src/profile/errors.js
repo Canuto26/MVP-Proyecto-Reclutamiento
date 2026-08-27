@@ -10,3 +10,9 @@ export class ProfileError extends Error {
 export function fieldError(field, message) {
   return { field, message }
 }
+
+export function requireJsonObject(body) {
+  if (body == null || typeof body !== 'object' || Array.isArray(body)) {
+    throw new ProfileError(400, 'VALIDATION_ERROR', 'Revisa los datos enviados.')
+  }
+}

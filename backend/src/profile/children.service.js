@@ -1,6 +1,6 @@
 import { pool } from '../db.js'
 import { computeCompleteness } from './completeness.js'
-import { ProfileError, fieldError } from './errors.js'
+import { ProfileError, fieldError, requireJsonObject } from './errors.js'
 
 export const MAX_COMPETENCIES = 15
 const LEVELS = new Set(['basico', 'intermedio', 'avanzado'])
@@ -91,7 +91,7 @@ function mapCertification(row) {
     id: row.id,
     name: row.name,
     issuer: row.issuer,
-    yearEarned: row.year_earned,
+    yearEarned: Number(row.year_earned),
     evidenceUrl: row.evidence_url,
     createdAt: row.created_at,
   }
@@ -129,8 +129,8 @@ async function persistCompleteness(profileId) {
   })
   await pool.query(
     `UPDATE aspirant_profiles
-     SET completeness_pct = $2
-     WHERE id = $1 AND completeness_pct IS DISTINCT FROM $2`,
+     SET completeness_pct = $2, updated_at = NOW()
+     WHERE id = $1`,
     [profileId, completeness.completenessPct],
   )
   return completeness
@@ -142,6 +142,7 @@ function mutationPayload(item, completeness) {
     completenessPct: completeness.completenessPct,
     readyForKyc: completeness.readyForKyc,
     tier: completeness.tier,
+    flags: completeness.flags,
   }
 }
 
@@ -184,11 +185,15 @@ export async function listChildren(profileId) {
 
 export async function listCompetencies(user) {
   const profileId = await requireProfileId(user.id)
-  const children = await listChildren(profileId)
-  return { items: children.competencies }
+  const result = await pool.query(
+    `SELECT * FROM aspirant_competencies WHERE aspirant_profile_id = $1 ORDER BY created_at ASC`,
+    [profileId],
+  )
+  return { items: result.rows.map(mapCompetency) }
 }
 
 export async function createCompetency(user, body) {
+  requireJsonObject(body)
   const details = []
   const name = requiredText(body?.name, 'name', details, 80)
   const level = String(body?.level || '').trim()
@@ -236,6 +241,7 @@ export async function createCompetency(user, body) {
 }
 
 export async function patchCompetency(user, id, body) {
+  requireJsonObject(body)
   const competencyId = requireUuid(id)
   const details = []
   const updates = []
@@ -314,11 +320,17 @@ export async function deleteCompetency(user, id) {
 
 export async function listExperiences(user) {
   const profileId = await requireProfileId(user.id)
-  const children = await listChildren(profileId)
-  return { items: children.experiences }
+  const result = await pool.query(
+    `SELECT * FROM work_experiences
+     WHERE aspirant_profile_id = $1
+     ORDER BY start_date DESC, created_at DESC`,
+    [profileId],
+  )
+  return { items: result.rows.map(mapExperience) }
 }
 
 export async function createExperience(user, body) {
+  requireJsonObject(body)
   const details = []
   const title = requiredText(body?.title, 'title', details, 200)
   const organization = requiredText(body?.organization, 'organization', details, 200)
@@ -351,6 +363,7 @@ export async function createExperience(user, body) {
 }
 
 export async function patchExperience(user, id, body) {
+  requireJsonObject(body)
   const experienceId = requireUuid(id)
   const details = []
   const updates = []
@@ -440,8 +453,13 @@ export async function deleteExperience(user, id) {
 
 export async function listCertifications(user) {
   const profileId = await requireProfileId(user.id)
-  const children = await listChildren(profileId)
-  return { items: children.certifications }
+  const result = await pool.query(
+    `SELECT * FROM certifications
+     WHERE aspirant_profile_id = $1
+     ORDER BY year_earned DESC, created_at DESC`,
+    [profileId],
+  )
+  return { items: result.rows.map(mapCertification) }
 }
 
 function parseYear(value, field, details, { required = false } = {}) {
@@ -458,6 +476,7 @@ function parseYear(value, field, details, { required = false } = {}) {
 }
 
 export async function createCertification(user, body) {
+  requireJsonObject(body)
   const details = []
   const name = requiredText(body?.name, 'name', details, 200)
   const issuer = requiredText(body?.issuer, 'issuer', details, 200)
@@ -485,6 +504,7 @@ export async function createCertification(user, body) {
 }
 
 export async function patchCertification(user, id, body) {
+  requireJsonObject(body)
   const certificationId = requireUuid(id)
   const details = []
   const updates = []

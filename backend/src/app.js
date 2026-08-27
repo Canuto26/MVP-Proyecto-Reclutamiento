@@ -33,6 +33,10 @@ export function createApp() {
   app.use('/api/v1/auth', authRouter)
   app.use('/api/v1', profileRouter)
 
+  app.use((req, res) => {
+    sendError(res, 404, 'NOT_FOUND', 'No se encontró el recurso.')
+  })
+
   app.use((error, _req, res, _next) => {
     if (error.status === 400 || error.statusCode === 400 || error.type === 'entity.parse.failed') {
       return sendError(res, 400, 'VALIDATION_ERROR', 'El cuerpo de la petición no es JSON válido.')
