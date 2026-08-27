@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Shell } from '../../components/layout/Shell.jsx'
-import { Badge } from '../../components/ui/Badge.jsx'
+import { KycBadge } from '../../components/kyc/KycBadge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input, Select, Textarea } from '../../components/ui/Input.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
+import { kycCtaLabel, kycEntryPath, KYC_NONE } from '../../lib/kycLabels.js'
 import { fieldErrorsFromApi, patchAspirantProfile } from '../../lib/profile.js'
 import { AVAILABILITY_OPTIONS, specialtyOptions } from '../../lib/profileLabels.js'
 
@@ -88,13 +89,15 @@ export function ProfileEditorPage() {
   const counts = data?.counts || {}
   const readyForKyc = Boolean(data?.readyForKyc)
   const pct = data?.completenessPct ?? 0
+  const kycStatus = data?.kycStatus || KYC_NONE
+  const canOpenKyc = readyForKyc || kycStatus !== KYC_NONE
 
   return (
     <Shell
       wide
       nav={
         <>
-          <Badge variant="warning">No verificado</Badge>
+          <KycBadge status={kycStatus} />
           <Button variant="ghost" to="/inicio/aspirante">
             Inicio
           </Button>
@@ -114,9 +117,9 @@ export function ProfileEditorPage() {
             <Button variant="secondary" to="/perfil/vista-previa">
               Vista previa
             </Button>
-            {readyForKyc ? (
-              <Button variant="primary" to="/kyc">
-                Solicitar verificación
+            {canOpenKyc ? (
+              <Button variant="primary" to={kycEntryPath(kycStatus)}>
+                {kycCtaLabel(kycStatus)}
               </Button>
             ) : (
               <Button variant="primary" disabled>

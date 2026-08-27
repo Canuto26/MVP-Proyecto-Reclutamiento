@@ -10,6 +10,11 @@ import { RegisterAspirantePage } from './pages/auth/RegisterAspirantePage.jsx'
 import { RegisterReclutadorPage } from './pages/auth/RegisterReclutadorPage.jsx'
 import { RolePage } from './pages/auth/RolePage.jsx'
 import { ModulePlaceholder } from './pages/ModulePlaceholder.jsx'
+import { KycFallbackPage } from './pages/kyc/KycFallbackPage.jsx'
+import { KycResultPage } from './pages/kyc/KycResultPage.jsx'
+import { KycSourcesPage } from './pages/kyc/KycSourcesPage.jsx'
+import { KycStartPage } from './pages/kyc/KycStartPage.jsx'
+import { KycStatusPage } from './pages/kyc/KycStatusPage.jsx'
 import { CertificationsPage } from './pages/perfiles/CertificationsPage.jsx'
 import { CompanyPage } from './pages/perfiles/CompanyPage.jsx'
 import { CompetenciesPage } from './pages/perfiles/CompetenciesPage.jsx'
@@ -126,14 +131,44 @@ export default function App() {
           element={
             <RequireRole role="aspirante">
               <RequireReadyForKyc>
-                <ModulePlaceholder
-                  tag="K1 · Verificación"
-                  title="Solicitar verificación"
-                  wbs="3.3"
-                  backTo="/perfil/editor"
-                  backLabel="Volver al editor"
-                />
+                <KycStartPage />
               </RequireReadyForKyc>
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/kyc/fuentes"
+          element={
+            <RequireRole role="aspirante">
+              <RequireReadyForKyc>
+                <KycSourcesPage />
+              </RequireReadyForKyc>
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/kyc/interna"
+          element={
+            <RequireRole role="aspirante">
+              <RequireReadyForKyc>
+                <KycFallbackPage />
+              </RequireReadyForKyc>
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/kyc/estado"
+          element={
+            <RequireRole role="aspirante">
+              <KycStatusPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/kyc/resultado"
+          element={
+            <RequireRole role="aspirante">
+              <KycResultPage />
             </RequireRole>
           }
         />

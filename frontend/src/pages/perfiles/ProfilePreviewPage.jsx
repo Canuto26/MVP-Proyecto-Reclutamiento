@@ -1,7 +1,9 @@
 import { Shell } from '../../components/layout/Shell.jsx'
+import { KycBadge } from '../../components/kyc/KycBadge.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
+import { KYC_NONE } from '../../lib/kycLabels.js'
 import {
   ACADEMIC_LABELS,
   availabilityLabel,
@@ -47,7 +49,7 @@ export function ProfilePreviewPage() {
               </p>
             </div>
             <div className="stack stack--tight" style={{ alignItems: 'flex-end' }}>
-              <Badge variant="warning">No verificado</Badge>
+              <KycBadge status={data?.kycStatus || KYC_NONE} />
               {profile?.availabilityStatus ? (
                 <Badge variant="success">{availabilityLabel(profile.availabilityStatus)}</Badge>
               ) : null}
