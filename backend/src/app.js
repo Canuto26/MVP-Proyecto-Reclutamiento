@@ -1,7 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import { authRouter } from './auth/auth.routes.js'
-import { gatedRouter } from './auth/gated.routes.js'
+import { profileRouter } from './profile/profile.routes.js'
 import { pingDb } from './db.js'
 import { sendError } from './http.js'
 
@@ -31,7 +31,7 @@ export function createApp() {
   })
 
   app.use('/api/v1/auth', authRouter)
-  app.use('/api/v1', gatedRouter)
+  app.use('/api/v1', profileRouter)
 
   app.use((error, _req, res, _next) => {
     if (error.status === 400 || error.statusCode === 400 || error.type === 'entity.parse.failed') {
