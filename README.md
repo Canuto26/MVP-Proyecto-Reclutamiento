@@ -90,7 +90,23 @@ curl.exe -s -X DELETE http://localhost:3001/api/v1/aspirante/competencias/000000
   -H "Authorization: Bearer $token"
 ```
 
-`GET /api/v1/auth/me` incluye `completenessPct`, `readyForKyc`, `tier` y `flags` en `profileSummary` (aspirante). El reclutador solo usa `GET|PATCH /api/v1/reclutador/perfil`.
+`GET /api/v1/auth/me` incluye `completenessPct`, `readyForKyc`, `tier` y `flags` en `profileSummary` (aspirante). El reclutador usa `GET|PATCH /api/v1/reclutador/perfil`.
+
+## Listado de candidatos (API 3.4.1)
+
+La pantalla D1 se cablea en **3.4.3**. Los filtros query son **3.4.2**. Mientras tanto el reclutador puede listar perfiles con paginación (`page`, `limit` máx. 50) y orden: verificados disponibles → verificados abiertos → pendientes → resto.
+
+```powershell
+$loginRec = curl.exe -s -X POST http://localhost:3001/api/v1/auth/login `
+  -H "Content-Type: application/json" `
+  -d '{"email":"tu-reclutador@correo","password":"tu-clave"}' | ConvertFrom-Json
+$tokenRec = $loginRec.token
+
+curl.exe -s "http://localhost:3001/api/v1/reclutador/candidatos?page=1&limit=20" `
+  -H "Authorization: Bearer $tokenRec"
+```
+
+Aspirante → **403** `FORBIDDEN_ROLE`. Sin token → **401**. Cada ítem trae `id` (perfil), nombre, headline, especialidad, disponibilidad, `kycStatus`, `kycSource`, `skills` y modalidad. No se exponen email ni el payload crudo de KYC.
 
 ## Qué no versionar
 

@@ -1,6 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import { authRouter } from './auth/auth.routes.js'
+import { dashboardRouter } from './dashboard/dashboard.routes.js'
 import { kycRouter } from './kyc/kyc.routes.js'
 import { profileRouter } from './profile/profile.routes.js'
 import { pingDb } from './db.js'
@@ -34,6 +35,7 @@ export function createApp() {
   app.use('/api/v1/auth', authRouter)
   app.use('/api/v1', kycRouter)
   app.use('/api/v1', profileRouter)
+  app.use('/api/v1', dashboardRouter)
 
   app.use((req, res) => {
     sendError(res, 404, 'NOT_FOUND', 'No se encontró el recurso.')
