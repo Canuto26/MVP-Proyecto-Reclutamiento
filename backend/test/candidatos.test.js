@@ -138,7 +138,7 @@ async function prepareAspirant(
     assert.equal(requested.data.verification.status, 'verificado')
   }
 
-  if (kyc === 'pendiente' || kyc === 'en_revision_interna') {
+  if (kyc === 'pendiente' || kyc === 'en_revision_interna' || kyc === 'rechazado') {
     const inserted = await pool.query(
       `INSERT INTO kyc_verifications (aspirant_profile_id, status, source)
        VALUES ($1, $2, 'github')
@@ -246,6 +246,7 @@ before(async () => {
     headline: 'Analista de ciberseguridad',
     specialty: 'Ciberseguridad',
     availability: 'abierto',
+    kyc: 'rechazado',
     experiences: [
       {
         title: 'Analista',
@@ -568,5 +569,124 @@ describe('API listado candidatos', { concurrency: false }, () => {
       body: {},
     })
     assert.equal(forbidden.status, 403)
+  })
+
+  test('hardening listado: rechazado, q comodín, specialty larga, page repetido', async () => {
+    const rejected = await request('/api/v1/reclutador/candidatos?kycStatus=rechazado&limit=50', {
+      token: recToken,
+    })
+    assert.equal(rejected.status, 200)
+    const rejectedHits = ourHits(rejected.data.items)
+    assert.ok(rejectedHits.includes(franId))
+    assert.ok(!rejectedHits.includes(anaId))
+    assert.ok(!rejectedHits.includes(diegoId))
+
+    const wildcard = await request(`/api/v1/reclutador/candidatos?q=${encodeURIComponent('%')}`, {
+      token: recToken,
+    })
+    assert.equal(wildcard.status, 400)
+    assert.equal(wildcard.data.error.code, 'VALIDATION_ERROR')
+
+    const longSpecialty = await request(
+      `/api/v1/reclutador/candidatos?specialty=${encodeURIComponent('x'.repeat(81))}`,
+      { token: recToken },
+    )
+    assert.equal(longSpecialty.status, 400)
+
+    const repeatedPage = await request('/api/v1/reclutador/candidatos?page=1&page=2', {
+      token: recToken,
+    })
+    assert.equal(repeatedPage.status, 400)
+  })
+
+  test('GET ficha no expone email, userId ni result_payload', async () => {
+    const ficha = await request(`/api/v1/reclutador/candidatos/${anaId}`, { token: recToken })
+    assert.equal(ficha.status, 200)
+    assert.equal(ficha.data.email, undefined)
+    assert.equal(ficha.data.userId, undefined)
+    assert.equal(ficha.data.user_id, undefined)
+    assert.equal(ficha.data.passwordHash, undefined)
+    assert.equal(ficha.data.resultPayload, undefined)
+    assert.equal(ficha.data.result_payload, undefined)
+    assert.equal(ficha.data.kycStatus, 'verificado')
+  })
+
+  test('intereses: 401/403, aislamiento entre reclutadores, body inválido', async () => {
+    const noAuth = await request('/api/v1/reclutador/intereses')
+    assert.equal(noAuth.status, 401)
+
+    const forbidden = await request('/api/v1/reclutador/intereses', { token: aspToken })
+    assert.equal(forbidden.status, 403)
+    assert.equal(forbidden.data.error.code, 'FORBIDDEN_ROLE')
+
+    const rec2Email = `rec2.dash.${stamp}@apto.test`
+    createdEmails.push(rec2Email)
+    const rec2 = await request('/api/v1/auth/register', {
+      method: 'POST',
+      body: {
+        email: rec2Email,
+        password,
+        role: 'reclutador',
+        consentAccepted: true,
+        reclutador: {
+          contactName: 'Marta Aislada',
+          companyName: 'Otra SAS',
+          contactRole: 'Talento',
+        },
+      },
+    })
+    assert.equal(rec2.status, 201, JSON.stringify(rec2.data))
+    const rec2Token = rec2.data.token
+
+    const rec1Listed = await request('/api/v1/reclutador/intereses', { token: recToken })
+    assert.equal(rec1Listed.status, 200)
+    const rec1Ids = new Set(rec1Listed.data.items.map((item) => item.id))
+    assert.ok(rec1Ids.size >= 1)
+
+    const rec2ListedEmpty = await request('/api/v1/reclutador/intereses', { token: rec2Token })
+    assert.equal(rec2ListedEmpty.status, 200)
+    assert.equal(rec2ListedEmpty.data.items.length, 0)
+
+    const rec2Created = await request(`/api/v1/reclutador/candidatos/${diegoId}/interes`, {
+      method: 'POST',
+      token: rec2Token,
+      body: { note: 'Solo visible para rec2' },
+    })
+    assert.equal(rec2Created.status, 201, JSON.stringify(rec2Created.data))
+
+    const rec2Listed = await request('/api/v1/reclutador/intereses', { token: rec2Token })
+    assert.equal(rec2Listed.data.items.length, 1)
+    assert.equal(rec2Listed.data.items[0].id, rec2Created.data.id)
+    assert.equal(rec2Listed.data.items[0].candidate.id, diegoId)
+
+    const rec1After = await request('/api/v1/reclutador/intereses', { token: recToken })
+    const rec1IdsAfter = rec1After.data.items.map((item) => item.id)
+    assert.ok(!rec1IdsAfter.includes(rec2Created.data.id))
+    assert.ok(!rec1After.data.items.some((item) => item.note === 'Solo visible para rec2'))
+
+    const arrayBody = await request(`/api/v1/reclutador/candidatos/${anaId}/interes`, {
+      method: 'POST',
+      token: recToken,
+      body: [],
+    })
+    assert.equal(arrayBody.status, 400)
+
+    const noteType = await request(`/api/v1/reclutador/candidatos/${anaId}/interes`, {
+      method: 'POST',
+      token: recToken,
+      body: { note: ['no es texto'] },
+    })
+    assert.equal(noteType.status, 400)
+
+    const whitespace = await request(`/api/v1/reclutador/candidatos/${carlaId}/interes`, {
+      method: 'POST',
+      token: recToken,
+      body: { note: '   ' },
+    })
+    assert.equal(whitespace.status, 201)
+    const afterWhitespace = await request('/api/v1/reclutador/intereses', { token: recToken })
+    const carlaItem = afterWhitespace.data.items.find((item) => item.candidate.id === carlaId)
+    assert.ok(carlaItem)
+    assert.equal(carlaItem.note, null)
   })
 })

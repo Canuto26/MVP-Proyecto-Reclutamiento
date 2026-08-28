@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  formatKycDate,
   formatKycWhen,
   isOpenKyc,
   isResolvedKyc,
@@ -51,9 +52,17 @@ test('hints del dashboard reclutador (D1/D2)', () => {
   assert.equal(recruiterKycHint('verificado', 'github'), 'Fuente KYC: GitHub')
   assert.equal(recruiterKycHint('verificado', 'interna'), 'Fuente KYC: revisión interna')
   assert.equal(recruiterKycHint('pendiente', null), 'Solicitud en proceso')
+  assert.equal(recruiterKycHint('en_revision_interna', 'interna'), 'Fuente KYC: revisión interna')
+  assert.equal(recruiterKycHint('rechazado', 'github'), 'No aprobado')
   assert.equal(recruiterKycHint('no_solicitado', null), 'Sin solicitud de verificación')
   assert.ok(recruiterVerifiedLine('verificado', 'github', '2026-08-15T12:00:00.000Z').startsWith('Verificado con GitHub'))
   assert.equal(recruiterVerifiedLine('pendiente', 'github', null), '')
+})
+
+test('formatKycDate vacía o inválida no rompe la ficha', () => {
+  assert.equal(formatKycDate(null), '')
+  assert.equal(formatKycDate('no-es-fecha'), '')
+  assert.ok(formatKycDate('2026-08-15T12:00:00.000Z').includes('2026'))
 })
 
 test('formatKycWhen marca el mismo día como Hoy', () => {
