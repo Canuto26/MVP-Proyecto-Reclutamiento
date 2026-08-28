@@ -56,6 +56,12 @@ curl.exe http://localhost:3001/api/v1/health
 
 Respuesta esperada: `{"status":"ok","db":"up"}`.
 
+## Despliegue piloto (3.6.1)
+
+Hosting: **Vercel** (carpeta `frontend/`) + **Render** (carpeta `backend/` y PostgreSQL). Guía paso a paso en Notion **WBS 3.6.1**. Hay que **subir a GitHub** los cambios de PaaS (`0.0.0.0`, SSL, `frontend/vercel.json`) antes de conectar los servicios.
+
+No subas `.env`. En Render: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `NODE_ENV=production`, `KYC_SOURCES_MODE=stub`. En Vercel: `VITE_API_URL` (URL de la API en Render, sin `/api/v1`).
+
 ## Perfil propio (API 3.2.2)
 
 Las pantallas P1–P7 se cablean en **3.2.3**. Mientras tanto puedes probar el CRUD con `curl.exe` (en PowerShell, `curl` es otro comando).

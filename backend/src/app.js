@@ -10,7 +10,8 @@ import { sendError } from './http.js'
 export function createApp() {
   const app = express()
 
-  app.use(cors({ origin: process.env.CORS_ORIGIN }))
+  const corsOrigin = String(process.env.CORS_ORIGIN || '').replace(/\/$/, '')
+  app.use(cors({ origin: corsOrigin || false }))
   app.use(express.json())
 
   app.get('/api/v1/health', async (_req, res) => {
