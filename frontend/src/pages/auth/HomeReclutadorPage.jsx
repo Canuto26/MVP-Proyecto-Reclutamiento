@@ -32,6 +32,9 @@ export function HomeReclutadorPage() {
         <Button variant="primary" to="/candidatos">
           Explorar candidatos
         </Button>
+        <Button variant="secondary" to="/intereses">
+          Mis intereses
+        </Button>
         <Button variant="secondary" to="/empresa">
           Completar datos de empresa
         </Button>

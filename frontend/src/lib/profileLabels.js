@@ -19,6 +19,12 @@ export const AVAILABILITY_OPTIONS = [
   { value: 'no_disponible', label: 'No disponible por ahora' },
 ]
 
+export const WORK_MODALITY_OPTIONS = [
+  { value: 'remoto', label: 'Remoto' },
+  { value: 'hibrido', label: 'Híbrido' },
+  { value: 'presencial', label: 'Presencial' },
+]
+
 export const LEVEL_OPTIONS = [
   { value: 'basico', label: 'Básico' },
   { value: 'intermedio', label: 'Intermedio' },
@@ -51,6 +57,10 @@ export const ACADEMIC_LABELS = {
 
 export function availabilityLabel(value) {
   return AVAILABILITY_OPTIONS.find((item) => item.value === value)?.label || value || ''
+}
+
+export function modalityLabel(value) {
+  return WORK_MODALITY_OPTIONS.find((item) => item.value === value)?.label || value || ''
 }
 
 export function levelLabel(value) {

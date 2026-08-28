@@ -4,6 +4,7 @@ import {
   availabilityLabel,
   dateFromMonth,
   formatMonthRange,
+  modalityLabel,
   monthFromDate,
   specialtyOptions,
 } from './profileLabels.js'
@@ -23,6 +24,7 @@ test('formatMonthRange marca vigente si no hay fin', () => {
 test('availabilityLabel y specialtyOptions cubren catálogo UX', () => {
   assert.equal(availabilityLabel('disponible'), 'Disponible para oportunidades')
   assert.equal(availabilityLabel('abierto'), 'Abierto a ofertas')
+  assert.equal(modalityLabel('hibrido'), 'Híbrido')
   const extras = specialtyOptions('IoT')
   assert.equal(extras[0], 'IoT')
   assert.ok(extras.includes('Desarrollo web'))

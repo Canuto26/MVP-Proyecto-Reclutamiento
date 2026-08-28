@@ -70,3 +70,30 @@ export function formatKycWhen(iso) {
   if (date.toDateString() === today.toDateString()) return `Hoy · ${time}`
   return `${date.toLocaleDateString('es-CO')} · ${time}`
 }
+
+export function formatKycDate(iso) {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+export function recruiterKycHint(status, source) {
+  if (status === 'verificado') {
+    if (source === 'interna') return 'Fuente KYC: revisión interna'
+    const label = kycSourceLabel(source)
+    return label ? `Fuente KYC: ${label}` : 'Verificado'
+  }
+  if (status === 'en_revision_interna') return 'Fuente KYC: revisión interna'
+  if (status === 'pendiente') return 'Solicitud en proceso'
+  if (status === 'rechazado') return 'No aprobado'
+  return 'Sin solicitud de verificación'
+}
+
+export function recruiterVerifiedLine(status, source, resolvedAt) {
+  if (status !== 'verificado') return ''
+  const src =
+    source === 'interna' ? 'revisión interna' : kycSourceLabel(source) || 'el perfil'
+  const when = formatKycDate(resolvedAt)
+  return when ? `Verificado con ${src} · ${when}` : `Verificado con ${src}`
+}

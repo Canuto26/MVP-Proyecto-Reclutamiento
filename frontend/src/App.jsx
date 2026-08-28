@@ -9,7 +9,10 @@ import { RecoverPage } from './pages/auth/RecoverPage.jsx'
 import { RegisterAspirantePage } from './pages/auth/RegisterAspirantePage.jsx'
 import { RegisterReclutadorPage } from './pages/auth/RegisterReclutadorPage.jsx'
 import { RolePage } from './pages/auth/RolePage.jsx'
-import { ModulePlaceholder } from './pages/ModulePlaceholder.jsx'
+import { CandidateDetailPage } from './pages/dashboard/CandidateDetailPage.jsx'
+import { CandidateInterestPage } from './pages/dashboard/CandidateInterestPage.jsx'
+import { CandidatesPage } from './pages/dashboard/CandidatesPage.jsx'
+import { InterestsPage } from './pages/dashboard/InterestsPage.jsx'
 import { KycFallbackPage } from './pages/kyc/KycFallbackPage.jsx'
 import { KycResultPage } from './pages/kyc/KycResultPage.jsx'
 import { KycSourcesPage } from './pages/kyc/KycSourcesPage.jsx'
@@ -184,13 +187,31 @@ export default function App() {
           path="/candidatos"
           element={
             <RequireRole role="reclutador">
-              <ModulePlaceholder
-                tag="D1 · Candidatos"
-                title="Explorar candidatos"
-                wbs="3.4"
-                backTo="/inicio/reclutador"
-                backLabel="Volver al inicio"
-              />
+              <CandidatesPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/candidatos/:profileId/interes"
+          element={
+            <RequireRole role="reclutador">
+              <CandidateInterestPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/candidatos/:profileId"
+          element={
+            <RequireRole role="reclutador">
+              <CandidateDetailPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/intereses"
+          element={
+            <RequireRole role="reclutador">
+              <InterestsPage />
             </RequireRole>
           }
         />

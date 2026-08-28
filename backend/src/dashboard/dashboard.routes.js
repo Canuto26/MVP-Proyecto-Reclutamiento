@@ -2,7 +2,13 @@ import { Router } from 'express'
 import { sendError } from '../http.js'
 import { requireAuth } from '../auth/requireAuth.js'
 import { requireRole } from '../auth/requireRole.js'
-import { ProfileError, listCandidates } from './dashboard.service.js'
+import {
+  ProfileError,
+  getCandidate,
+  listCandidates,
+  listInterests,
+  registerInterest,
+} from './dashboard.service.js'
 
 export const dashboardRouter = Router()
 
@@ -31,5 +37,26 @@ dashboardRouter.get(
   '/reclutador/candidatos',
   ...reclutador(async (req, res) => {
     res.json(await listCandidates(req.query))
+  }),
+)
+
+dashboardRouter.get(
+  '/reclutador/intereses',
+  ...reclutador(async (req, res) => {
+    res.json(await listInterests(req.user))
+  }),
+)
+
+dashboardRouter.get(
+  '/reclutador/candidatos/:profileId',
+  ...reclutador(async (req, res) => {
+    res.json(await getCandidate(req.params.profileId))
+  }),
+)
+
+dashboardRouter.post(
+  '/reclutador/candidatos/:profileId/interes',
+  ...reclutador(async (req, res) => {
+    res.status(201).json(await registerInterest(req.user, req.params.profileId, req.body))
   }),
 )

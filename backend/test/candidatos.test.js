@@ -14,7 +14,20 @@ const anaEmail = `ana.dash.${stamp}@apto.test`
 const brunoEmail = `bruno.dash.${stamp}@apto.test`
 const carlaEmail = `carla.dash.${stamp}@apto.test`
 const diegoEmail = `diego.dash.${stamp}@apto.test`
-const createdEmails = [recEmail, anaEmail, brunoEmail, carlaEmail, diegoEmail]
+const elenaEmail = `elena.dash.${stamp}@apto.test`
+const franEmail = `fran.dash.${stamp}@apto.test`
+const giselaEmail = `gisela.dash.${stamp}@apto.test`
+const missingUuid = '00000000-0000-4000-8000-000000000000'
+const createdEmails = [
+  recEmail,
+  anaEmail,
+  brunoEmail,
+  carlaEmail,
+  diegoEmail,
+  elenaEmail,
+  franEmail,
+  giselaEmail,
+]
 
 let server
 let baseUrl
@@ -24,6 +37,9 @@ let anaId
 let brunoId
 let carlaId
 let diegoId
+let elenaId
+let franId
+let giselaId
 
 async function request(path, { method = 'GET', body, token } = {}) {
   const headers = {}
@@ -61,7 +77,10 @@ async function registerAspirant(email, fullName) {
   return result.data.token
 }
 
-async function prepareAspirant(token, { headline, specialty, availability, skills = [], kyc } = {}) {
+async function prepareAspirant(
+  token,
+  { headline, specialty, availability, workModality, skills = [], experiences, kyc } = {},
+) {
   const patched = await request('/api/v1/aspirante/perfil', {
     method: 'PATCH',
     token,
@@ -69,6 +88,7 @@ async function prepareAspirant(token, { headline, specialty, availability, skill
       headline,
       primarySpecialty: specialty,
       availabilityStatus: availability,
+      workModality,
     },
   })
   assert.equal(patched.status, 200, JSON.stringify(patched.data))
@@ -82,18 +102,30 @@ async function prepareAspirant(token, { headline, specialty, availability, skill
     assert.equal(created.status, 201, JSON.stringify(created.data))
   }
 
-  if (kyc === 'verificado') {
-    const exp = await request('/api/v1/aspirante/experiencias', {
+  const expList =
+    experiences !== undefined
+      ? experiences
+      : kyc === 'verificado'
+        ? [
+            {
+              title: 'Practicante',
+              organization: 'UCundinamarca',
+              startDate: '2025-01-15',
+              endDate: null,
+            },
+          ]
+        : []
+
+  for (const exp of expList) {
+    const created = await request('/api/v1/aspirante/experiencias', {
       method: 'POST',
       token,
-      body: {
-        title: 'Practicante',
-        organization: 'UCundinamarca',
-        startDate: '2025-01-15',
-        endDate: null,
-      },
+      body: exp,
     })
-    assert.equal(exp.status, 201)
+    assert.equal(created.status, 201, JSON.stringify(created.data))
+  }
+
+  if (kyc === 'verificado') {
     const requested = await request('/api/v1/aspirante/kyc/solicitar', {
       method: 'POST',
       token,
@@ -106,12 +138,12 @@ async function prepareAspirant(token, { headline, specialty, availability, skill
     assert.equal(requested.data.verification.status, 'verificado')
   }
 
-  if (kyc === 'pendiente') {
+  if (kyc === 'pendiente' || kyc === 'en_revision_interna') {
     const inserted = await pool.query(
       `INSERT INTO kyc_verifications (aspirant_profile_id, status, source)
-       VALUES ($1, 'pendiente', 'github')
+       VALUES ($1, $2, 'github')
        RETURNING id`,
-      [patched.data.profile.id],
+      [patched.data.profile.id, kyc],
     )
     assert.ok(inserted.rows[0].id)
   }
@@ -121,6 +153,15 @@ async function prepareAspirant(token, { headline, specialty, availability, skill
 
 function indexOfId(items, id) {
   return items.findIndex((item) => item.id === id)
+}
+
+function ourIds() {
+  return [anaId, brunoId, carlaId, diegoId, elenaId, franId, giselaId]
+}
+
+function ourHits(items) {
+  const allowed = new Set(ourIds())
+  return items.filter((item) => allowed.has(item.id)).map((item) => item.id)
 }
 
 before(async () => {
@@ -150,6 +191,7 @@ before(async () => {
     headline: 'Desarrolladora web · React',
     specialty: 'Desarrollo web',
     availability: 'disponible',
+    workModality: 'remoto',
     skills: [
       { name: 'React', level: 'intermedio' },
       { name: 'Node.js', level: 'basico' },
@@ -162,6 +204,7 @@ before(async () => {
     headline: 'Soporte TI',
     specialty: 'Redes',
     availability: 'abierto',
+    workModality: 'hibrido',
     skills: [{ name: 'Linux', level: 'basico' }],
     kyc: 'verificado',
   })
@@ -180,6 +223,45 @@ before(async () => {
     headline: 'Estudiante de sistemas',
     specialty: 'Desarrollo web',
     availability: 'no_disponible',
+  })
+
+  const elenaToken = await registerAspirant(elenaEmail, 'Elena Dashboard Junior')
+  elenaId = await prepareAspirant(elenaToken, {
+    headline: 'Soporte de mesa de ayuda',
+    specialty: 'Soporte',
+    availability: 'disponible',
+    workModality: 'presencial',
+    experiences: [
+      {
+        title: 'Auxiliar de sistemas',
+        organization: 'Colegio Local',
+        startDate: '2026-03-01',
+        endDate: null,
+      },
+    ],
+  })
+
+  const franToken = await registerAspirant(franEmail, 'Fran Dashboard Senior')
+  franId = await prepareAspirant(franToken, {
+    headline: 'Analista de ciberseguridad',
+    specialty: 'Ciberseguridad',
+    availability: 'abierto',
+    experiences: [
+      {
+        title: 'Analista',
+        organization: 'Empresa Demo',
+        startDate: '2018-01-01',
+        endDate: '2024-06-01',
+      },
+    ],
+  })
+
+  const giselaToken = await registerAspirant(giselaEmail, 'Gisela Dashboard Interna')
+  giselaId = await prepareAspirant(giselaToken, {
+    headline: 'Datos en formación',
+    specialty: 'Datos',
+    availability: 'disponible',
+    kyc: 'en_revision_interna',
   })
 })
 
@@ -278,5 +360,213 @@ describe('API listado candidatos', { concurrency: false }, () => {
     const badLimit = await request('/api/v1/reclutador/candidatos?limit=51', { token: recToken })
     assert.equal(badLimit.status, 400)
     assert.equal(badLimit.data.error.code, 'VALIDATION_ERROR')
+  })
+
+  test('filtros CA-D2: especialidad, disponibilidad, KYC, modalidad y q', async () => {
+    const bySpecialty = await request(
+      `/api/v1/reclutador/candidatos?specialty=${encodeURIComponent('Desarrollo web')}&limit=50`,
+      { token: recToken },
+    )
+    assert.equal(bySpecialty.status, 200)
+    const specialtyHits = ourHits(bySpecialty.data.items)
+    assert.ok(specialtyHits.includes(anaId))
+    assert.ok(specialtyHits.includes(diegoId))
+    assert.ok(!specialtyHits.includes(brunoId))
+    assert.ok(!specialtyHits.includes(carlaId))
+
+    const byAvailability = await request(
+      '/api/v1/reclutador/candidatos?availability=abierto&limit=50',
+      { token: recToken },
+    )
+    const availabilityHits = ourHits(byAvailability.data.items)
+    assert.ok(availabilityHits.includes(brunoId))
+    assert.ok(availabilityHits.includes(franId))
+    assert.ok(!availabilityHits.includes(anaId))
+
+    const verified = await request('/api/v1/reclutador/candidatos?kycStatus=verificado&limit=50', {
+      token: recToken,
+    })
+    const verifiedHits = ourHits(verified.data.items)
+    assert.deepEqual(new Set(verifiedHits), new Set([anaId, brunoId]))
+
+    const pending = await request('/api/v1/reclutador/candidatos?kycStatus=pendiente&limit=50', {
+      token: recToken,
+    })
+    const pendingHits = ourHits(pending.data.items)
+    assert.ok(pendingHits.includes(carlaId))
+    assert.ok(pendingHits.includes(giselaId))
+    assert.ok(!pendingHits.includes(anaId))
+    assert.ok(!pendingHits.includes(diegoId))
+
+    const none = await request('/api/v1/reclutador/candidatos?kycStatus=no_solicitado&limit=50', {
+      token: recToken,
+    })
+    const noneHits = ourHits(none.data.items)
+    assert.ok(noneHits.includes(diegoId))
+    assert.ok(noneHits.includes(elenaId))
+    assert.ok(!noneHits.includes(carlaId))
+
+    const remoto = await request('/api/v1/reclutador/candidatos?modality=remoto&limit=50', {
+      token: recToken,
+    })
+    assert.ok(ourHits(remoto.data.items).includes(anaId))
+    assert.ok(!ourHits(remoto.data.items).includes(brunoId))
+
+    const bySkill = await request('/api/v1/reclutador/candidatos?q=Linux&limit=50', {
+      token: recToken,
+    })
+    assert.ok(ourHits(bySkill.data.items).includes(brunoId))
+    assert.ok(!ourHits(bySkill.data.items).includes(anaId))
+  })
+
+  test('experiencia aproximada por filas de work_experiences', async () => {
+    const none = await request('/api/v1/reclutador/candidatos?experience=sin&limit=50', {
+      token: recToken,
+    })
+    const noneHits = ourHits(none.data.items)
+    assert.ok(noneHits.includes(diegoId))
+    assert.ok(noneHits.includes(carlaId))
+    assert.ok(!noneHits.includes(anaId))
+    assert.ok(!noneHits.includes(elenaId))
+
+    const practica = await request('/api/v1/reclutador/candidatos?experience=practica&limit=50', {
+      token: recToken,
+    })
+    const practicaHits = ourHits(practica.data.items)
+    assert.ok(practicaHits.includes(anaId))
+    assert.ok(practicaHits.includes(brunoId))
+    assert.ok(!practicaHits.includes(elenaId))
+
+    const junior = await request('/api/v1/reclutador/candidatos?experience=0-1&limit=50', {
+      token: recToken,
+    })
+    const juniorHits = ourHits(junior.data.items)
+    assert.ok(juniorHits.includes(elenaId))
+    assert.ok(!juniorHits.includes(anaId))
+    assert.ok(!juniorHits.includes(franId))
+
+    const mid = await request('/api/v1/reclutador/candidatos?experience=1-3&limit=50', {
+      token: recToken,
+    })
+    const midHits = ourHits(mid.data.items)
+    assert.ok(midHits.includes(anaId))
+    assert.ok(midHits.includes(brunoId))
+    assert.ok(!midHits.includes(elenaId))
+
+    const senior = await request('/api/v1/reclutador/candidatos?experience=3plus&limit=50', {
+      token: recToken,
+    })
+    const seniorHits = ourHits(senior.data.items)
+    assert.ok(seniorHits.includes(franId))
+    assert.ok(!seniorHits.includes(elenaId))
+  })
+
+  test('filtros combinados AND; sin matches total 0; enum inválido 400', async () => {
+    const combined = await request(
+      `/api/v1/reclutador/candidatos?specialty=${encodeURIComponent('Desarrollo web')}&availability=disponible&kycStatus=verificado&limit=50`,
+      { token: recToken },
+    )
+    assert.equal(combined.status, 200)
+    const combinedHits = ourHits(combined.data.items)
+    assert.deepEqual(combinedHits, [anaId])
+
+    const empty = await request(
+      `/api/v1/reclutador/candidatos?q=${encodeURIComponent(`zzznomatch${stamp}`)}`,
+      { token: recToken },
+    )
+    assert.equal(empty.status, 200)
+    assert.equal(empty.data.total, 0)
+    assert.deepEqual(empty.data.items, [])
+
+    const badKyc = await request('/api/v1/reclutador/candidatos?kycStatus=aprobado', {
+      token: recToken,
+    })
+    assert.equal(badKyc.status, 400)
+    assert.equal(badKyc.data.error.code, 'VALIDATION_ERROR')
+
+    const badExp = await request('/api/v1/reclutador/candidatos?experience=mucho', {
+      token: recToken,
+    })
+    assert.equal(badExp.status, 400)
+
+    const badMod = await request('/api/v1/reclutador/candidatos?modality=office', {
+      token: recToken,
+    })
+    assert.equal(badMod.status, 400)
+  })
+
+  test('GET ficha: 200 lectura + KYC; 404; aspirante 403', async () => {
+    const ficha = await request(`/api/v1/reclutador/candidatos/${anaId}`, { token: recToken })
+    assert.equal(ficha.status, 200, JSON.stringify(ficha.data))
+    assert.equal(ficha.data.id, anaId)
+    assert.equal(ficha.data.fullName, 'Ana Dashboard Verificada')
+    assert.equal(ficha.data.kycStatus, 'verificado')
+    assert.equal(ficha.data.kycSource, 'github')
+    assert.ok(ficha.data.kycResolvedAt)
+    assert.ok(ficha.data.competencies.some((item) => item.name === 'React'))
+    assert.ok(ficha.data.experiences.length >= 1)
+    assert.equal(ficha.data.email, undefined)
+    assert.equal(ficha.data.resultPayload, undefined)
+
+    const missing = await request(`/api/v1/reclutador/candidatos/${missingUuid}`, {
+      token: recToken,
+    })
+    assert.equal(missing.status, 404)
+    assert.equal(missing.data.error.code, 'NOT_FOUND')
+
+    const invalid = await request('/api/v1/reclutador/candidatos/no-uuid', { token: recToken })
+    assert.equal(invalid.status, 404)
+
+    const forbidden = await request(`/api/v1/reclutador/candidatos/${anaId}`, { token: aspToken })
+    assert.equal(forbidden.status, 403)
+  })
+
+  test('POST interés 201; lista H-01; nota larga 400; 404', async () => {
+    const created = await request(`/api/v1/reclutador/candidatos/${anaId}/interes`, {
+      method: 'POST',
+      token: recToken,
+      body: { note: 'Perfil alineado a práctica frontend' },
+    })
+    assert.equal(created.status, 201, JSON.stringify(created.data))
+    assert.ok(created.data.id)
+    assert.ok(created.data.createdAt)
+
+    const listed = await request('/api/v1/reclutador/intereses', { token: recToken })
+    assert.equal(listed.status, 200)
+    assert.ok(listed.data.items.length >= 1)
+    const first = listed.data.items.find((item) => item.id === created.data.id)
+    assert.ok(first)
+    assert.equal(first.note, 'Perfil alineado a práctica frontend')
+    assert.equal(first.candidate.id, anaId)
+    assert.equal(first.candidate.fullName, 'Ana Dashboard Verificada')
+
+    const emptyNote = await request(`/api/v1/reclutador/candidatos/${brunoId}/interes`, {
+      method: 'POST',
+      token: recToken,
+      body: {},
+    })
+    assert.equal(emptyNote.status, 201)
+
+    const tooLong = await request(`/api/v1/reclutador/candidatos/${anaId}/interes`, {
+      method: 'POST',
+      token: recToken,
+      body: { note: 'x'.repeat(501) },
+    })
+    assert.equal(tooLong.status, 400)
+    assert.equal(tooLong.data.error.code, 'VALIDATION_ERROR')
+
+    const missing = await request(`/api/v1/reclutador/candidatos/${missingUuid}/interes`, {
+      method: 'POST',
+      token: recToken,
+      body: {},
+    })
+    assert.equal(missing.status, 404)
+
+    const forbidden = await request(`/api/v1/reclutador/candidatos/${anaId}/interes`, {
+      method: 'POST',
+      token: aspToken,
+      body: {},
+    })
+    assert.equal(forbidden.status, 403)
   })
 })

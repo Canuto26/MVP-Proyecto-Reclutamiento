@@ -1,0 +1,166 @@
+import { useEffect, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { Shell } from '../../components/layout/Shell.jsx'
+import { KycBadge } from '../../components/kyc/KycBadge.jsx'
+import { Badge } from '../../components/ui/Badge.jsx'
+import { Button } from '../../components/ui/Button.jsx'
+import { ProfileLoadState } from '../../hooks/useAspirantProfile.jsx'
+import { getCandidate } from '../../lib/dashboard.js'
+import { recruiterVerifiedLine } from '../../lib/kycLabels.js'
+import {
+  ACADEMIC_LABELS,
+  availabilityLabel,
+  formatMonthRange,
+  levelLabel,
+} from '../../lib/profileLabels.js'
+
+export function CandidateDetailPage() {
+  const { profileId } = useParams()
+  const [candidate, setCandidate] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    getCandidate(profileId)
+      .then((payload) => {
+        if (cancelled) return
+        setCandidate(payload)
+        setError('')
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || 'No se encontró este candidato.')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [profileId])
+
+  const links = [
+    candidate?.githubUrl ? { href: candidate.githubUrl, label: 'GitHub' } : null,
+    candidate?.linkedinUrl ? { href: candidate.linkedinUrl, label: 'LinkedIn' } : null,
+    candidate?.portfolioUrl ? { href: candidate.portfolioUrl, label: 'Portafolio' } : null,
+  ].filter(Boolean)
+
+  const verifiedLine = recruiterVerifiedLine(
+    candidate?.kycStatus,
+    candidate?.kycSource,
+    candidate?.kycResolvedAt,
+  )
+
+  return (
+    <Shell
+      nav={
+        <Button variant="ghost" to="/candidatos">
+          Volver al listado
+        </Button>
+      }
+    >
+      <ProfileLoadState loading={loading} error={error}>
+        <p className="screen-tag">D2 · Ficha detalle</p>
+        <article className="preview-sheet">
+          <div className="preview-sheet__header">
+            <div>
+              <h1 style={{ marginBottom: '0.35rem' }}>{candidate?.fullName}</h1>
+              <p className="muted" style={{ margin: 0 }}>
+                {candidate?.headline || 'Sin resumen aún.'}
+              </p>
+              <p className="hint" style={{ marginTop: '0.5rem' }}>
+                {[
+                  candidate?.program,
+                  ACADEMIC_LABELS[candidate?.academicStatus],
+                  candidate?.primarySpecialty,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </div>
+            <div className="stack stack--tight" style={{ alignItems: 'flex-end' }}>
+              <KycBadge status={candidate?.kycStatus} />
+              {candidate?.availabilityStatus ? (
+                <Badge variant="success">{availabilityLabel(candidate.availabilityStatus)}</Badge>
+              ) : null}
+            </div>
+          </div>
+
+          {verifiedLine ? <p className="hint">{verifiedLine}</p> : null}
+
+          <h3>Competencias</h3>
+          {candidate?.competencies?.length > 0 ? (
+            <div className="chip-row">
+              {candidate.competencies.map((item) => (
+                <span className="chip" key={item.id}>
+                  {item.name} <span className="chip__level">{levelLabel(item.level)}</span>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="muted">Sin competencias aún.</p>
+          )}
+
+          <h3>Experiencia</h3>
+          {candidate?.experiences?.length > 0 ? (
+            <div className="item-list">
+              {candidate.experiences.map((item) => (
+                <article className="item" key={item.id}>
+                  <p className="item__title">{item.title}</p>
+                  <p className="item__meta">
+                    {item.organization} · {formatMonthRange(item.startDate, item.endDate)}
+                  </p>
+                  {item.description ? <p className="item__body">{item.description}</p> : null}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="muted">Sin entradas aún.</p>
+          )}
+
+          <h3>Certificaciones</h3>
+          {candidate?.certifications?.length > 0 ? (
+            <div className="item-list">
+              {candidate.certifications.map((item) => (
+                <article className="item" key={item.id}>
+                  <p className="item__title">{item.name}</p>
+                  <p className="item__meta">
+                    {item.issuer} · {item.yearEarned}
+                  </p>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="muted">Sin certificaciones aún.</p>
+          )}
+
+          <h3>Enlaces públicos</h3>
+          {links.length > 0 ? (
+            <p>
+              {links.map((link, index) => (
+                <span key={link.href}>
+                  {index > 0 ? ' · ' : null}
+                  <a href={link.href} target="_blank" rel="noreferrer">
+                    {link.label}
+                  </a>
+                </span>
+              ))}
+            </p>
+          ) : (
+            <p className="muted">Sin enlaces públicos.</p>
+          )}
+
+          <div className="btn-group" style={{ marginTop: 'var(--space-6)' }}>
+            <Button variant="primary" to={`/candidatos/${profileId}/interes`}>
+              Registrar interés
+            </Button>
+            <Button variant="secondary" to="/candidatos">
+              Volver
+            </Button>
+          </div>
+        </article>
+      </ProfileLoadState>
+    </Shell>
+  )
+}

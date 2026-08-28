@@ -10,6 +10,8 @@ import {
   kycEntryPath,
   kycSourceLabel,
   pathAfterKycRequest,
+  recruiterKycHint,
+  recruiterVerifiedLine,
 } from './kycLabels.js'
 
 test('badges y CTA siguen los cinco estados CA-K7', () => {
@@ -43,6 +45,15 @@ test('fuentes y navegación tras solicitar', () => {
   assert.equal(pathAfterKycRequest('pendiente'), '/kyc/estado')
   assert.equal(isOpenKyc('pendiente'), true)
   assert.equal(isResolvedKyc('verificado'), true)
+})
+
+test('hints del dashboard reclutador (D1/D2)', () => {
+  assert.equal(recruiterKycHint('verificado', 'github'), 'Fuente KYC: GitHub')
+  assert.equal(recruiterKycHint('verificado', 'interna'), 'Fuente KYC: revisión interna')
+  assert.equal(recruiterKycHint('pendiente', null), 'Solicitud en proceso')
+  assert.equal(recruiterKycHint('no_solicitado', null), 'Sin solicitud de verificación')
+  assert.ok(recruiterVerifiedLine('verificado', 'github', '2026-08-15T12:00:00.000Z').startsWith('Verificado con GitHub'))
+  assert.equal(recruiterVerifiedLine('pendiente', 'github', null), '')
 })
 
 test('formatKycWhen marca el mismo día como Hoy', () => {

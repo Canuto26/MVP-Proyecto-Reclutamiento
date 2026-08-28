@@ -92,9 +92,11 @@ curl.exe -s -X DELETE http://localhost:3001/api/v1/aspirante/competencias/000000
 
 `GET /api/v1/auth/me` incluye `completenessPct`, `readyForKyc`, `tier` y `flags` en `profileSummary` (aspirante). El reclutador usa `GET|PATCH /api/v1/reclutador/perfil`.
 
-## Listado de candidatos (API 3.4.1)
+## Listado de candidatos (API 3.4.1 / 3.4.2)
 
-La pantalla D1 se cablea en **3.4.3**. Los filtros query son **3.4.2**. Mientras tanto el reclutador puede listar perfiles con paginación (`page`, `limit` máx. 50) y orden: verificados disponibles → verificados abiertos → pendientes → resto.
+La pantalla D1 se cablea en **3.4.3**. El reclutador lista perfiles con paginación (`page`, `limit` máx. 50) y orden: verificados disponibles → verificados abiertos → pendientes → resto.
+
+Filtros query (AND, CA-D2): `specialty`, `availability`, `kycStatus`, `modality`, `experience` (`sin` \| `practica` \| `0-1` \| `1-3` \| `3plus`, aprox. por fechas de experiencia) y `q` (nombre, headline o skill). `kycStatus=pendiente` incluye `en_revision_interna`. Sin matches: `items: []` y `total: 0`.
 
 ```powershell
 $loginRec = curl.exe -s -X POST http://localhost:3001/api/v1/auth/login `
@@ -104,9 +106,23 @@ $tokenRec = $loginRec.token
 
 curl.exe -s "http://localhost:3001/api/v1/reclutador/candidatos?page=1&limit=20" `
   -H "Authorization: Bearer $tokenRec"
+
+curl.exe -s "http://localhost:3001/api/v1/reclutador/candidatos?specialty=Desarrollo%20web&availability=disponible&kycStatus=verificado" `
+  -H "Authorization: Bearer $tokenRec"
+
+# Ficha (D2) e interés (D3 / H-01)
+curl.exe -s "http://localhost:3001/api/v1/reclutador/candidatos/<profile-uuid>" `
+  -H "Authorization: Bearer $tokenRec"
+
+curl.exe -s -X POST "http://localhost:3001/api/v1/reclutador/candidatos/<profile-uuid>/interes" `
+  -H "Authorization: Bearer $tokenRec" -H "Content-Type: application/json" `
+  -d '{"note":"Perfil alineado a práctica frontend"}'
+
+curl.exe -s http://localhost:3001/api/v1/reclutador/intereses `
+  -H "Authorization: Bearer $tokenRec"
 ```
 
-Aspirante → **403** `FORBIDDEN_ROLE`. Sin token → **401**. Cada ítem trae `id` (perfil), nombre, headline, especialidad, disponibilidad, `kycStatus`, `kycSource`, `skills` y modalidad. No se exponen email ni el payload crudo de KYC.
+Aspirante → **403** `FORBIDDEN_ROLE`. Sin token → **401**. Valor de filtro inválido → **400**. Cada ítem trae `id` (perfil), nombre, headline, especialidad, disponibilidad, `kycStatus`, `kycSource`, `skills` y modalidad. No se exponen email ni el payload crudo de KYC.
 
 ## Qué no versionar
 
