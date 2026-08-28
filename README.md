@@ -122,7 +122,7 @@ curl.exe -s http://localhost:3001/api/v1/reclutador/intereses `
   -H "Authorization: Bearer $tokenRec"
 ```
 
-Aspirante → **403** `FORBIDDEN_ROLE`. Sin token → **401**. Valor de filtro inválido → **400**. Cada ítem trae `id` (perfil), nombre, headline, especialidad, disponibilidad, `kycStatus`, `kycSource`, `skills` y modalidad. No se exponen email ni el payload crudo de KYC.
+Aspirante → **403** `FORBIDDEN_ROLE`. Sin token → **401**. Valor de filtro inválido → **400**. Cada ítem trae `id` (perfil), nombre, headline, especialidad, disponibilidad, `kycStatus`, `kycSource`, `skills` y modalidad. El listado **no** expone email. La ficha y `GET /intereses` incluyen el correo de login **solo** después de que ese reclutador registre interés (H-03). Nunca se expone `result_payload` de KYC.
 
 ## Qué no versionar
 

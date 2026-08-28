@@ -50,7 +50,7 @@ dashboardRouter.get(
 dashboardRouter.get(
   '/reclutador/candidatos/:profileId',
   ...reclutador(async (req, res) => {
-    res.json(await getCandidate(req.params.profileId))
+    res.json(await getCandidate(req.user, req.params.profileId))
   }),
 )
 

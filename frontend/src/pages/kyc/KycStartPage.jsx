@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { KycLayout } from '../../components/kyc/KycLayout.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
@@ -65,10 +65,7 @@ export function KycStartPage() {
 
         <p className="hint">
           Al continuar se consultarán datos públicos o enlaces que declaraste. Consulta el{' '}
-          <a href="#aviso" onClick={(event) => event.preventDefault()}>
-            aviso de privacidad
-          </a>
-          .
+          <Link to="/aviso">aviso de privacidad</Link>.
         </p>
 
         <div className="btn-group" style={{ marginTop: 'var(--space-5)' }}>

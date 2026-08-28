@@ -12,13 +12,15 @@ export function CandidateInterestPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
+  const [contactEmail, setContactEmail] = useState('')
 
   async function handleSubmit(event) {
     event.preventDefault()
     setSaving(true)
     setError('')
     try {
-      await registerInterest(profileId, note)
+      const created = await registerInterest(profileId, note)
+      setContactEmail(created.email || '')
       setDone(true)
     } catch (err) {
       setError(err.message || 'No se pudo registrar el interés.')
@@ -37,6 +39,12 @@ export function CandidateInterestPage() {
             Se guardó el evento para trazabilidad del piloto. Los indicadores ≤30 días / ≥12 meses
             no se muestran en la UI.
           </p>
+          {contactEmail ? (
+            <p className="hint">
+              Contacto de este aspirante:{' '}
+              <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
+            </p>
+          ) : null}
           <div className="toast">Interés registrado.</div>
           <div className="modal__actions">
             <Button variant="primary" to={`/candidatos/${profileId}`}>
@@ -58,7 +66,8 @@ export function CandidateInterestPage() {
         <h1 className="modal__title">Registrar interés en este candidato</h1>
         <p className="modal__lead muted">
           Quedará trazabilidad para el piloto (fecha, reclutador, aspirante). La nota no es visible
-          al aspirante en el MVP.
+          al aspirante en el MVP. Al confirmar verás el correo de este perfil; no se publica en el
+          listado.
         </p>
         <form onSubmit={handleSubmit}>
           <Field label="Nota interna" htmlFor="nota" hint="Opcional">

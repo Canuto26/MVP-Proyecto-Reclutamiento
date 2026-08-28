@@ -5,6 +5,7 @@ import { HomeAspirantePage } from './pages/auth/HomeAspirantePage.jsx'
 import { HomeReclutadorPage } from './pages/auth/HomeReclutadorPage.jsx'
 import { LandingPage } from './pages/auth/LandingPage.jsx'
 import { LoginPage } from './pages/auth/LoginPage.jsx'
+import { PrivacyNoticePage } from './pages/auth/PrivacyNoticePage.jsx'
 import { RecoverPage } from './pages/auth/RecoverPage.jsx'
 import { RegisterAspirantePage } from './pages/auth/RegisterAspirantePage.jsx'
 import { RegisterReclutadorPage } from './pages/auth/RegisterReclutadorPage.jsx'
@@ -65,6 +66,7 @@ export default function App() {
           }
         />
         <Route path="/recuperar" element={<RecoverPage />} />
+        <Route path="/aviso" element={<PrivacyNoticePage />} />
         <Route
           path="/inicio/aspirante"
           element={

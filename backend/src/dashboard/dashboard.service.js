@@ -198,7 +198,20 @@ async function requireRecruiterProfileId(userId) {
   return row.id
 }
 
-export async function getCandidate(profileId) {
+async function contactEmailIfInterested(recruiterProfileId, aspirantProfileId) {
+  const result = await pool.query(
+    `SELECT u.email
+     FROM recruiter_interests i
+     JOIN aspirant_profiles p ON p.id = i.aspirant_profile_id
+     JOIN users u ON u.id = p.user_id
+     WHERE i.recruiter_profile_id = $1 AND i.aspirant_profile_id = $2
+     LIMIT 1`,
+    [recruiterProfileId, aspirantProfileId],
+  )
+  return result.rows[0]?.email || null
+}
+
+export async function getCandidate(user, profileId) {
   const id = requireUuid(profileId)
   const result = await pool.query(`SELECT * FROM aspirant_profiles WHERE id = $1`, [id])
   const row = result.rows[0]
@@ -206,12 +219,14 @@ export async function getCandidate(profileId) {
     throw new ProfileError(404, 'NOT_FOUND', 'No se encontró el recurso.')
   }
 
-  const [children, latest] = await Promise.all([
+  const recruiterProfileId = await requireRecruiterProfileId(user.id)
+  const [children, latest, email] = await Promise.all([
     listChildren(id),
     getLatestKycForProfile(id),
+    contactEmailIfInterested(recruiterProfileId, id),
   ])
 
-  return {
+  const payload = {
     id: row.id,
     fullName: row.full_name,
     headline: row.headline,
@@ -231,6 +246,8 @@ export async function getCandidate(profileId) {
     experiences: children.experiences,
     certifications: children.certifications,
   }
+  if (email) payload.email = email
+  return payload
 }
 
 export async function registerInterest(user, profileId, body) {
@@ -256,7 +273,13 @@ export async function registerInterest(user, profileId, body) {
     throw new ProfileError(400, 'VALIDATION_ERROR', 'Revisa los datos enviados.', details)
   }
 
-  const candidate = await pool.query(`SELECT id FROM aspirant_profiles WHERE id = $1`, [id])
+  const candidate = await pool.query(
+    `SELECT p.id, u.email
+     FROM aspirant_profiles p
+     JOIN users u ON u.id = p.user_id
+     WHERE p.id = $1`,
+    [id],
+  )
   if (!candidate.rows[0]) {
     throw new ProfileError(404, 'NOT_FOUND', 'No se encontró el recurso.')
   }
@@ -269,7 +292,7 @@ export async function registerInterest(user, profileId, body) {
     [recruiterProfileId, id, note],
   )
   const row = inserted.rows[0]
-  return { id: row.id, createdAt: row.created_at }
+  return { id: row.id, createdAt: row.created_at, email: candidate.rows[0].email }
 }
 
 export async function listInterests(user) {
@@ -282,9 +305,11 @@ export async function listInterests(user) {
        p.id AS candidate_id,
        p.full_name,
        p.headline,
+       u.email AS candidate_email,
        COALESCE(k.status, $2) AS kyc_status
      FROM recruiter_interests i
      JOIN aspirant_profiles p ON p.id = i.aspirant_profile_id
+     JOIN users u ON u.id = p.user_id
      LEFT JOIN LATERAL (
        SELECT status
        FROM kyc_verifications
@@ -306,6 +331,7 @@ export async function listInterests(user) {
         id: row.candidate_id,
         fullName: row.full_name,
         headline: row.headline,
+        email: row.candidate_email,
         kycStatus: row.kyc_status,
       },
     })),

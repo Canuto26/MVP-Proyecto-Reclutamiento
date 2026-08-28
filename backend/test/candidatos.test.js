@@ -531,6 +531,7 @@ describe('API listado candidatos', { concurrency: false }, () => {
     assert.equal(created.status, 201, JSON.stringify(created.data))
     assert.ok(created.data.id)
     assert.ok(created.data.createdAt)
+    assert.equal(created.data.email, anaEmail)
 
     const listed = await request('/api/v1/reclutador/intereses', { token: recToken })
     assert.equal(listed.status, 200)
@@ -540,6 +541,11 @@ describe('API listado candidatos', { concurrency: false }, () => {
     assert.equal(first.note, 'Perfil alineado a práctica frontend')
     assert.equal(first.candidate.id, anaId)
     assert.equal(first.candidate.fullName, 'Ana Dashboard Verificada')
+    assert.equal(first.candidate.email, anaEmail)
+
+    const fichaAfter = await request(`/api/v1/reclutador/candidatos/${anaId}`, { token: recToken })
+    assert.equal(fichaAfter.status, 200)
+    assert.equal(fichaAfter.data.email, anaEmail)
 
     const emptyNote = await request(`/api/v1/reclutador/candidatos/${brunoId}/interes`, {
       method: 'POST',
@@ -599,16 +605,20 @@ describe('API listado candidatos', { concurrency: false }, () => {
     assert.equal(repeatedPage.status, 400)
   })
 
-  test('GET ficha no expone email, userId ni result_payload', async () => {
-    const ficha = await request(`/api/v1/reclutador/candidatos/${anaId}`, { token: recToken })
-    assert.equal(ficha.status, 200)
-    assert.equal(ficha.data.email, undefined)
-    assert.equal(ficha.data.userId, undefined)
-    assert.equal(ficha.data.user_id, undefined)
-    assert.equal(ficha.data.passwordHash, undefined)
-    assert.equal(ficha.data.resultPayload, undefined)
-    assert.equal(ficha.data.result_payload, undefined)
-    assert.equal(ficha.data.kycStatus, 'verificado')
+  test('GET ficha tras interés muestra email; sin interés y secretos siguen ocultos (H-03)', async () => {
+    const fichaAna = await request(`/api/v1/reclutador/candidatos/${anaId}`, { token: recToken })
+    assert.equal(fichaAna.status, 200)
+    assert.equal(fichaAna.data.email, anaEmail)
+    assert.equal(fichaAna.data.userId, undefined)
+    assert.equal(fichaAna.data.user_id, undefined)
+    assert.equal(fichaAna.data.passwordHash, undefined)
+    assert.equal(fichaAna.data.resultPayload, undefined)
+    assert.equal(fichaAna.data.result_payload, undefined)
+    assert.equal(fichaAna.data.kycStatus, 'verificado')
+
+    const fichaElena = await request(`/api/v1/reclutador/candidatos/${elenaId}`, { token: recToken })
+    assert.equal(fichaElena.status, 200)
+    assert.equal(fichaElena.data.email, undefined)
   })
 
   test('intereses: 401/403, aislamiento entre reclutadores, body inválido', async () => {
@@ -653,11 +663,28 @@ describe('API listado candidatos', { concurrency: false }, () => {
       body: { note: 'Solo visible para rec2' },
     })
     assert.equal(rec2Created.status, 201, JSON.stringify(rec2Created.data))
+    assert.equal(rec2Created.data.email, diegoEmail)
+
+    const rec2FichaDiego = await request(`/api/v1/reclutador/candidatos/${diegoId}`, {
+      token: rec2Token,
+    })
+    assert.equal(rec2FichaDiego.data.email, diegoEmail)
+
+    const rec1FichaDiego = await request(`/api/v1/reclutador/candidatos/${diegoId}`, {
+      token: recToken,
+    })
+    assert.equal(rec1FichaDiego.data.email, undefined)
+
+    const rec2FichaAna = await request(`/api/v1/reclutador/candidatos/${anaId}`, {
+      token: rec2Token,
+    })
+    assert.equal(rec2FichaAna.data.email, undefined)
 
     const rec2Listed = await request('/api/v1/reclutador/intereses', { token: rec2Token })
     assert.equal(rec2Listed.data.items.length, 1)
     assert.equal(rec2Listed.data.items[0].id, rec2Created.data.id)
     assert.equal(rec2Listed.data.items[0].candidate.id, diegoId)
+    assert.equal(rec2Listed.data.items[0].candidate.email, diegoEmail)
 
     const rec1After = await request('/api/v1/reclutador/intereses', { token: recToken })
     const rec1IdsAfter = rec1After.data.items.map((item) => item.id)

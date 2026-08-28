@@ -149,11 +149,8 @@ export function RegisterReclutadorPage() {
               checked={form.consent}
               onChange={(event) => update('consent', event.target.checked)}
             >
-              He leído y acepto el{' '}
-              <a href="#aviso" onClick={(event) => event.preventDefault()}>
-                aviso de privacidad
-              </a>{' '}
-              y el tratamiento de datos del piloto.
+              He leído y acepto el <Link to="/aviso">aviso de privacidad</Link> y el tratamiento de
+              datos del piloto.
             </Checkbox>
             {errors.consent ? <p className="field__error">{errors.consent}</p> : null}
             <Button type="submit" variant="primary" block disabled={submitting}>

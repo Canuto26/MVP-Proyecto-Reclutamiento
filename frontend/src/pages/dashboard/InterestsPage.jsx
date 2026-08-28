@@ -95,6 +95,11 @@ export function InterestsPage() {
                   <KycBadge status={item.candidate.kycStatus} />
                 </div>
                 {item.note ? <p className="hint">{item.note}</p> : <p className="hint">Sin nota</p>}
+                {item.candidate.email ? (
+                  <p className="hint">
+                    <a href={`mailto:${item.candidate.email}`}>{item.candidate.email}</a>
+                  </p>
+                ) : null}
                 <div className="candidate__actions">
                   <Button variant="primary" to={`/candidatos/${item.candidate.id}`}>
                     Ver ficha

@@ -151,6 +151,20 @@ export function CandidateDetailPage() {
             <p className="muted">Sin enlaces públicos.</p>
           )}
 
+          {candidate?.email ? (
+            <>
+              <h3>Contacto (tras interés)</h3>
+              <p>
+                <a href={`mailto:${candidate.email}`}>{candidate.email}</a>
+              </p>
+            </>
+          ) : (
+            <p className="hint">
+              El correo de login se muestra al registrar interés en este perfil. No aparece en el
+              listado de candidatos.
+            </p>
+          )}
+
           <div className="btn-group" style={{ marginTop: 'var(--space-6)' }}>
             <Button variant="primary" to={`/candidatos/${profileId}/interes`}>
               Registrar interés
