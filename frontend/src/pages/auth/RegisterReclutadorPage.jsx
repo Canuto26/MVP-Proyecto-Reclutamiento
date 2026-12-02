@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { FormBrand, FormPanel } from '../../components/layout/FormPanel.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Checkbox } from '../../components/ui/Checkbox.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input } from '../../components/ui/Input.jsx'
-import { homePathForRole, registerAccount, validateConsent, validatePasswords } from '../../lib/auth.js'
+import { registerAccount, validateConsent, validatePasswords, validatePersonName } from '../../lib/auth.js'
+import { CheckEmailNotice } from './CheckEmailNotice.jsx'
 
 const INITIAL = {
   contactName: '',
@@ -18,10 +19,10 @@ const INITIAL = {
 }
 
 export function RegisterReclutadorPage() {
-  const navigate = useNavigate()
   const [form, setForm] = useState(INITIAL)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  const [confirmationToken, setConfirmationToken] = useState(null)
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
@@ -31,7 +32,8 @@ export function RegisterReclutadorPage() {
     event.preventDefault()
 
     const nextErrors = {}
-    if (!form.contactName.trim()) nextErrors.contactName = 'Ingresa el nombre del contacto.'
+    const nameError = validatePersonName(form.contactName, 'Ingresa el nombre del contacto.')
+    if (nameError) nextErrors.contactName = nameError
     if (!form.companyName.trim()) nextErrors.companyName = 'Ingresa el nombre de la empresa.'
     if (!form.email.trim()) nextErrors.email = 'Ingresa un correo electrónico.'
 
@@ -46,7 +48,7 @@ export function RegisterReclutadorPage() {
 
     setSubmitting(true)
     try {
-      const session = await registerAccount({
+      const created = await registerAccount({
         email: form.email.trim(),
         password: form.password,
         role: 'reclutador',
@@ -57,16 +59,29 @@ export function RegisterReclutadorPage() {
           contactRole: form.contactRole.trim() || undefined,
         },
       })
-      navigate(homePathForRole(session.user.role))
+      setConfirmationToken(created.confirmationToken || '')
     } catch (error) {
+      const nameDetail = error.details?.find((detail) => detail.field === 'reclutador.contactName')
       if (error.code === 'EMAIL_EXISTS') {
         setErrors({ email: 'Ya existe una cuenta con ese correo.' })
+      } else if (nameDetail) {
+        setErrors({ contactName: nameDetail.message })
       } else {
         setErrors({ email: error.message || 'No se pudo crear la cuenta. Intenta de nuevo.' })
       }
     } finally {
       setSubmitting(false)
     }
+  }
+
+  if (confirmationToken !== null) {
+    return (
+      <main className="page page--center">
+        <div className="animate-in">
+          <CheckEmailNotice confirmationToken={confirmationToken} />
+        </div>
+      </main>
+    )
   }
 
   return (

@@ -58,6 +58,16 @@ async function request(path, { method = 'GET', body, token } = {}) {
   return { status: response.status, data }
 }
 
+async function confirmRegistration(result) {
+  assert.equal(result.status, 201, JSON.stringify(result.data))
+  const confirmed = await request('/api/v1/auth/email/confirm', {
+    method: 'POST',
+    body: { token: result.data.confirmationToken },
+  })
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data))
+  return confirmed.data.token
+}
+
 async function registerAspirant(email, fullName) {
   const result = await request('/api/v1/auth/register', {
     method: 'POST',
@@ -73,8 +83,7 @@ async function registerAspirant(email, fullName) {
       },
     },
   })
-  assert.equal(result.status, 201, JSON.stringify(result.data))
-  return result.data.token
+  return confirmRegistration(result)
 }
 
 async function prepareAspirant(
@@ -183,8 +192,7 @@ before(async () => {
       },
     },
   })
-  assert.equal(rec.status, 201, JSON.stringify(rec.data))
-  recToken = rec.data.token
+  recToken = await confirmRegistration(rec)
 
   aspToken = await registerAspirant(anaEmail, 'Ana Dashboard Verificada')
   anaId = await prepareAspirant(aspToken, {
@@ -645,8 +653,7 @@ describe('API listado candidatos', { concurrency: false }, () => {
         },
       },
     })
-    assert.equal(rec2.status, 201, JSON.stringify(rec2.data))
-    const rec2Token = rec2.data.token
+    const rec2Token = await confirmRegistration(rec2)
 
     const rec1Listed = await request('/api/v1/reclutador/intereses', { token: recToken })
     assert.equal(rec1Listed.status, 200)

@@ -8,17 +8,37 @@ export {
   homePathForRole,
   validateConsent,
   validatePasswords,
+  validatePersonName,
 } from './authValidation.js'
 
 export { clearSession, getSession }
 
 export async function registerAccount(body) {
-  const data = await api('/api/v1/auth/register', {
+  return api('/api/v1/auth/register', {
     method: 'POST',
     body: JSON.stringify(body),
   })
-  saveSession(data)
-  return data
+}
+
+const confirmations = new Map()
+
+export function confirmEmail(token) {
+  if (!confirmations.has(token)) {
+    const pending = api('/api/v1/auth/email/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    })
+      .then((data) => {
+        saveSession(data)
+        return data
+      })
+      .catch((error) => {
+        confirmations.delete(token)
+        throw error
+      })
+    confirmations.set(token, pending)
+  }
+  return confirmations.get(token)
 }
 
 export async function loginAccount(email, password) {

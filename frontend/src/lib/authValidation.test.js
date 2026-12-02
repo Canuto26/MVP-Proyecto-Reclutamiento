@@ -4,6 +4,7 @@ import {
   homePathForRole,
   validateConsent,
   validatePasswords,
+  validatePersonName,
 } from './authValidation.js'
 
 test('validatePasswords exige 8 caracteres y confirmación', () => {
@@ -15,6 +16,12 @@ test('validatePasswords exige 8 caracteres y confirmación', () => {
 test('validateConsent es bloqueante', () => {
   assert.equal(validateConsent(false), 'Debes aceptar el aviso de privacidad para crear la cuenta.')
   assert.equal(validateConsent(true), null)
+})
+
+test('validatePersonName rechaza cifras y acepta letras, espacios y guion', () => {
+  assert.equal(validatePersonName('   ', 'Ingresa tu nombre completo.'), 'Ingresa tu nombre completo.')
+  assert.equal(validatePersonName('Ana 2', 'Ingresa tu nombre completo.'), 'El nombre de la persona no admite cifras.')
+  assert.equal(validatePersonName('Ana María Núñez-León', 'Ingresa tu nombre completo.'), null)
 })
 
 test('homePathForRole apunta al home del rol', () => {

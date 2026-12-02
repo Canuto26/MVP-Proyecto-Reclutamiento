@@ -7,7 +7,17 @@ import { getAspirantProfileSummary } from '../profile/profile.service.js'
 
 export const PROGRAMA_FIJO = 'Ingeniería de Sistemas — Ubaté'
 export const FORGOT_MESSAGE = 'Si el correo existe, recibirás instrucciones.'
+export const REGISTER_MESSAGE =
+  'Revisa tu correo. La sesión empieza cuando abras el enlace de un solo uso.'
+const PERSON_NAME = /^[\p{L}]+(?:[ -][\p{L}]+)*$/u
 const SALT_ROUNDS = 10
+
+function personNameError(value, emptyMessage) {
+  const name = String(value || '').trim()
+  if (!name) return emptyMessage
+  if (!PERSON_NAME.test(name)) return 'El nombre de la persona no admite cifras.'
+  return null
+}
 
 export class AuthError extends Error {
   constructor(status, code, message, details = []) {
@@ -57,7 +67,8 @@ export function validateRegisterBody(body) {
     const fullName = String(body?.aspirante?.fullName || '').trim()
     const academicStatus = body?.aspirante?.academicStatus
     const program = String(body?.aspirante?.program || PROGRAMA_FIJO).trim() || PROGRAMA_FIJO
-    if (!fullName) details.push(fieldError('aspirante.fullName', 'Ingresa tu nombre completo.'))
+    const fullNameError = personNameError(fullName, 'Ingresa tu nombre completo.')
+    if (fullNameError) details.push(fieldError('aspirante.fullName', fullNameError))
     if (academicStatus !== 'estudiante' && academicStatus !== 'egresado') {
       details.push(fieldError('aspirante.academicStatus', 'Selecciona tu condición académica.'))
     }
@@ -68,7 +79,8 @@ export function validateRegisterBody(body) {
     const contactName = String(body?.reclutador?.contactName || '').trim()
     const companyName = String(body?.reclutador?.companyName || '').trim()
     const contactRole = String(body?.reclutador?.contactRole || '').trim() || null
-    if (!contactName) details.push(fieldError('reclutador.contactName', 'Ingresa el nombre del contacto.'))
+    const contactNameError = personNameError(contactName, 'Ingresa el nombre del contacto.')
+    if (contactNameError) details.push(fieldError('reclutador.contactName', contactNameError))
     if (!companyName) details.push(fieldError('reclutador.companyName', 'Ingresa el nombre de la empresa.'))
     profile = { contactName, companyName, contactRole }
   }
@@ -89,8 +101,8 @@ export async function registerUser(body) {
     await client.query('BEGIN')
 
     const userResult = await client.query(
-      `INSERT INTO users (email, password_hash, role, consent_accepted_at)
-       VALUES ($1, $2, $3, NOW())
+      `INSERT INTO users (email, password_hash, role, consent_accepted_at, email_confirmed)
+       VALUES ($1, $2, $3, NOW(), FALSE)
        RETURNING id, email, role`,
       [email, passwordHash, role],
     )
@@ -110,10 +122,21 @@ export async function registerUser(body) {
       )
     }
 
-    const token = signAccessToken(user)
-    await persistSession(client, user.id, token)
+    const rawToken = randomBytes(32).toString('hex')
+    await client.query(
+      `INSERT INTO email_confirmation_tokens (user_id, token_hash, expires_at)
+       VALUES ($1, $2, NOW() + INTERVAL '24 hours')`,
+      [user.id, hashToken(rawToken)],
+    )
     await client.query('COMMIT')
-    return toAuthEnvelope(user, token)
+
+    if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
+      console.log(`[auth] enlace de confirmación (solo local) para ${email}: ${rawToken}`)
+    }
+
+    const payload = { message: REGISTER_MESSAGE }
+    if (process.env.NODE_ENV !== 'production') payload.confirmationToken = rawToken
+    return payload
   } catch (error) {
     await client.query('ROLLBACK')
     if (error.code === '23505') {
@@ -134,7 +157,7 @@ export async function loginUser(body) {
   }
 
   const result = await pool.query(
-    `SELECT id, email, role, password_hash, is_active
+    `SELECT id, email, role, password_hash, is_active, email_confirmed
      FROM users
      WHERE email = $1`,
     [email],
@@ -144,6 +167,14 @@ export async function loginUser(body) {
 
   if (!user || !user.is_active || !passwordOk) {
     throw new AuthError(401, 'INVALID_CREDENTIALS', 'Correo o contraseña incorrectos.')
+  }
+
+  if (!user.email_confirmed) {
+    throw new AuthError(
+      403,
+      'EMAIL_NOT_CONFIRMED',
+      'Abre el enlace de confirmación enviado a tu correo para empezar la sesión.',
+    )
   }
 
   const token = signAccessToken(user)
@@ -208,6 +239,59 @@ export async function getMe(user) {
       role: user.role,
     },
     profileSummary,
+  }
+}
+
+export async function confirmEmail(body) {
+  const token = String(body?.token || '').trim()
+  if (!token) {
+    throw new AuthError(400, 'INVALID_CONFIRMATION_TOKEN', 'El enlace de confirmación no es válido o expiró.')
+  }
+
+  const result = await pool.query(
+    `SELECT id, user_id
+     FROM email_confirmation_tokens
+     WHERE token_hash = $1
+       AND used_at IS NULL
+       AND expires_at > NOW()`,
+    [hashToken(token)],
+  )
+  const row = result.rows[0]
+  if (!row) {
+    throw new AuthError(400, 'INVALID_CONFIRMATION_TOKEN', 'El enlace de confirmación no es válido o expiró.')
+  }
+
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const updated = await client.query(
+      `UPDATE email_confirmation_tokens
+       SET used_at = NOW()
+       WHERE id = $1 AND used_at IS NULL
+       RETURNING user_id`,
+      [row.id],
+    )
+    if (!updated.rows[0]) {
+      throw new AuthError(400, 'INVALID_CONFIRMATION_TOKEN', 'El enlace de confirmación no es válido o expiró.')
+    }
+
+    const userResult = await client.query(
+      `UPDATE users
+       SET email_confirmed = TRUE
+       WHERE id = $1
+       RETURNING id, email, role`,
+      [updated.rows[0].user_id],
+    )
+    const user = userResult.rows[0]
+    const accessToken = signAccessToken(user)
+    await persistSession(client, user.id, accessToken)
+    await client.query('COMMIT')
+    return toAuthEnvelope(user, accessToken)
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
   }
 }
 

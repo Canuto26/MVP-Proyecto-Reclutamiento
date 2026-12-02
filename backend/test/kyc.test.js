@@ -44,6 +44,16 @@ async function request(path, { method = 'GET', body, token } = {}) {
   return { status: response.status, data }
 }
 
+async function confirmRegistration(result) {
+  assert.equal(result.status, 201, JSON.stringify(result.data))
+  const confirmed = await request('/api/v1/auth/email/confirm', {
+    method: 'POST',
+    body: { token: result.data.confirmationToken },
+  })
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data))
+  return confirmed.data.token
+}
+
 async function makeReadyForKyc(token) {
   const patched = await request('/api/v1/aspirante/perfil', {
     method: 'PATCH',
@@ -95,8 +105,7 @@ before(async () => {
       },
     },
   })
-  assert.equal(asp.status, 201)
-  aspToken = asp.data.token
+  aspToken = await confirmRegistration(asp)
 
   const asp2 = await request('/api/v1/auth/register', {
     method: 'POST',
@@ -112,8 +121,7 @@ before(async () => {
       },
     },
   })
-  assert.equal(asp2.status, 201)
-  asp2Token = asp2.data.token
+  asp2Token = await confirmRegistration(asp2)
 
   const asp3 = await request('/api/v1/auth/register', {
     method: 'POST',
@@ -129,8 +137,7 @@ before(async () => {
       },
     },
   })
-  assert.equal(asp3.status, 201)
-  asp3Token = asp3.data.token
+  asp3Token = await confirmRegistration(asp3)
 
   const asp4 = await request('/api/v1/auth/register', {
     method: 'POST',
@@ -146,8 +153,7 @@ before(async () => {
       },
     },
   })
-  assert.equal(asp4.status, 201)
-  asp4Token = asp4.data.token
+  asp4Token = await confirmRegistration(asp4)
 
   const asp5 = await request('/api/v1/auth/register', {
     method: 'POST',
@@ -163,8 +169,7 @@ before(async () => {
       },
     },
   })
-  assert.equal(asp5.status, 201)
-  asp5Token = asp5.data.token
+  asp5Token = await confirmRegistration(asp5)
 
   const rec = await request('/api/v1/auth/register', {
     method: 'POST',
@@ -180,8 +185,7 @@ before(async () => {
       },
     },
   })
-  assert.equal(rec.status, 201)
-  recToken = rec.data.token
+  recToken = await confirmRegistration(rec)
 })
 
 after(async () => {
@@ -456,8 +460,7 @@ describe('API KYC', { concurrency: false }, () => {
         },
       },
     })
-    assert.equal(registered.status, 201)
-    const token = registered.data.token
+    const token = await confirmRegistration(registered)
     await makeReadyForKyc(token)
 
     const created = await request('/api/v1/aspirante/kyc/solicitar', {
