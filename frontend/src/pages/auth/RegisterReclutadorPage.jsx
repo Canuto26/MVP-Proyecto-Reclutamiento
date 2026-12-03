@@ -22,7 +22,7 @@ export function RegisterReclutadorPage() {
   const [form, setForm] = useState(INITIAL)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
-  const [confirmationToken, setConfirmationToken] = useState(null)
+  const [pendingConfirmation, setPendingConfirmation] = useState(null)
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
@@ -59,7 +59,10 @@ export function RegisterReclutadorPage() {
           contactRole: form.contactRole.trim() || undefined,
         },
       })
-      setConfirmationToken(created.confirmationToken || '')
+      setPendingConfirmation({
+        email: form.email.trim(),
+        confirmationCode: created.confirmationCode || '',
+      })
     } catch (error) {
       const nameDetail = error.details?.find((detail) => detail.field === 'reclutador.contactName')
       if (error.code === 'EMAIL_EXISTS') {
@@ -74,11 +77,14 @@ export function RegisterReclutadorPage() {
     }
   }
 
-  if (confirmationToken !== null) {
+  if (pendingConfirmation) {
     return (
       <main className="page page--center">
         <div className="animate-in">
-          <CheckEmailNotice confirmationToken={confirmationToken} />
+          <CheckEmailNotice
+            email={pendingConfirmation.email}
+            confirmationCode={pendingConfirmation.confirmationCode}
+          />
         </div>
       </main>
     )

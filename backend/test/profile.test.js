@@ -43,7 +43,7 @@ async function confirmRegistration(result) {
   assert.equal(result.status, 201, JSON.stringify(result.data))
   const confirmed = await request('/api/v1/auth/email/confirm', {
     method: 'POST',
-    body: { token: result.data.confirmationToken },
+    body: { email: result.data.email, code: result.data.confirmationCode },
   })
   assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data))
   return confirmed.data.token

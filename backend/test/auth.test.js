@@ -90,14 +90,14 @@ async function confirmRegistration(result) {
   assert.equal(result.data.token, undefined)
   const confirmed = await request('/api/v1/auth/email/confirm', {
     method: 'POST',
-    body: { token: result.data.confirmationToken },
+    body: { email: result.data.email, code: result.data.confirmationCode },
   })
   assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data))
   assert.ok(confirmed.data.token)
   return confirmed.data
 }
 
-test('POST /auth/register deja la cuenta pendiente hasta abrir el enlace', async () => {
+test('POST /auth/register deja la cuenta pendiente hasta que coincida el código', async () => {
   const asp = await request('/api/v1/auth/register', {
     method: 'POST',
     body: aspiranteBody(aspEmail),
@@ -113,16 +113,30 @@ test('POST /auth/register deja la cuenta pendiente hasta abrir el enlace', async
   assert.equal(pending.status, 403)
   assert.equal(pending.data.error.code, 'EMAIL_NOT_CONFIRMED')
 
+  const wrongCode = asp.data.confirmationCode === '000000' ? '000001' : '000000'
+  const wrong = await request('/api/v1/auth/email/confirm', {
+    method: 'POST',
+    body: { email: aspEmail, code: wrongCode },
+  })
+  assert.equal(wrong.status, 400)
+  assert.equal(wrong.data.error.code, 'INVALID_CONFIRMATION_CODE')
+
+  const stillPending = await request('/api/v1/auth/login', {
+    method: 'POST',
+    body: { email: aspEmail, password },
+  })
+  assert.equal(stillPending.status, 403)
+
   const confirmed = await confirmRegistration(asp)
   assert.equal(confirmed.user.role, 'aspirante')
   assert.equal(confirmed.user.email, aspEmail)
 
   const reused = await request('/api/v1/auth/email/confirm', {
     method: 'POST',
-    body: { token: asp.data.confirmationToken },
+    body: { email: aspEmail, code: asp.data.confirmationCode },
   })
   assert.equal(reused.status, 400)
-  assert.equal(reused.data.error.code, 'INVALID_CONFIRMATION_TOKEN')
+  assert.equal(reused.data.error.code, 'INVALID_CONFIRMATION_CODE')
 
   const numericName = await request('/api/v1/auth/register', {
     method: 'POST',

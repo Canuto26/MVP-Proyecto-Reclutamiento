@@ -1,15 +1,18 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { pool } from '../db.js'
 import { hashToken, signAccessToken, toAuthEnvelope } from './jwt.js'
+import { sendConfirmationCode } from './mail.js'
 import { ProfileError } from '../profile/errors.js'
 import { getAspirantProfileSummary } from '../profile/profile.service.js'
 
 export const PROGRAMA_FIJO = 'Ingeniería de Sistemas — Ubaté'
 export const FORGOT_MESSAGE = 'Si el correo existe, recibirás instrucciones.'
 export const REGISTER_MESSAGE =
-  'Revisa tu correo. La sesión empieza cuando abras el enlace de un solo uso.'
+  'Revisa tu correo e ingresa el código para empezar la sesión.'
 const PERSON_NAME = /^[\p{L}]+(?:[ -][\p{L}]+)*$/u
+const CONFIRMATION_CODE = 'El código no es válido o expiró.'
+const CODE_ATTEMPTS = 5
 const SALT_ROUNDS = 10
 
 function personNameError(value, emptyMessage) {
@@ -122,20 +125,27 @@ export async function registerUser(body) {
       )
     }
 
-    const rawToken = randomBytes(32).toString('hex')
+    const code = String(randomInt(0, 1000000)).padStart(6, '0')
     await client.query(
       `INSERT INTO email_confirmation_tokens (user_id, token_hash, expires_at)
-       VALUES ($1, $2, NOW() + INTERVAL '24 hours')`,
-      [user.id, hashToken(rawToken)],
+       VALUES ($1, $2, NOW() + INTERVAL '15 minutes')`,
+      [user.id, hashToken(code)],
     )
     await client.query('COMMIT')
 
-    if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
-      console.log(`[auth] enlace de confirmación (solo local) para ${email}: ${rawToken}`)
+    let sent = false
+    try {
+      sent = await sendConfirmationCode(email, code)
+    } catch (error) {
+      console.error('[auth] no se pudo enviar el código:', error.message)
     }
 
-    const payload = { message: REGISTER_MESSAGE }
-    if (process.env.NODE_ENV !== 'production') payload.confirmationToken = rawToken
+    if (!sent && process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
+      console.log(`[auth] código de confirmación (solo local) para ${email}: ${code}`)
+    }
+
+    const payload = { message: REGISTER_MESSAGE, email }
+    if (!sent && process.env.NODE_ENV !== 'production') payload.confirmationCode = code
     return payload
   } catch (error) {
     await client.query('ROLLBACK')
@@ -173,7 +183,7 @@ export async function loginUser(body) {
     throw new AuthError(
       403,
       'EMAIL_NOT_CONFIRMED',
-      'Abre el enlace de confirmación enviado a tu correo para empezar la sesión.',
+      'Ingresa el código enviado a tu correo para empezar la sesión.',
     )
   }
 
@@ -242,23 +252,46 @@ export async function getMe(user) {
   }
 }
 
-export async function confirmEmail(body) {
-  const token = String(body?.token || '').trim()
-  if (!token) {
-    throw new AuthError(400, 'INVALID_CONFIRMATION_TOKEN', 'El enlace de confirmación no es válido o expiró.')
-  }
+function invalidCode() {
+  return new AuthError(400, 'INVALID_CONFIRMATION_CODE', CONFIRMATION_CODE)
+}
 
-  const result = await pool.query(
-    `SELECT id, user_id
-     FROM email_confirmation_tokens
-     WHERE token_hash = $1
-       AND used_at IS NULL
-       AND expires_at > NOW()`,
-    [hashToken(token)],
+export async function confirmEmail(body) {
+  const email = normalizeEmail(body?.email)
+  const code = String(body?.code || '').trim()
+  if (!email || !/^\d{6}$/.test(code)) throw invalidCode()
+
+  const userResult = await pool.query(
+    `SELECT id, email, role, email_confirmed
+     FROM users
+     WHERE email = $1`,
+    [email],
   )
-  const row = result.rows[0]
-  if (!row) {
-    throw new AuthError(400, 'INVALID_CONFIRMATION_TOKEN', 'El enlace de confirmación no es válido o expiró.')
+  const user = userResult.rows[0]
+  if (!user || user.email_confirmed) throw invalidCode()
+
+  const tokenResult = await pool.query(
+    `SELECT id, token_hash, attempts
+     FROM email_confirmation_tokens
+     WHERE user_id = $1
+       AND used_at IS NULL
+       AND expires_at > NOW()
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [user.id],
+  )
+  const row = tokenResult.rows[0]
+  if (!row || row.attempts >= CODE_ATTEMPTS) throw invalidCode()
+
+  if (row.token_hash !== hashToken(code)) {
+    await pool.query(
+      `UPDATE email_confirmation_tokens
+       SET attempts = attempts + 1,
+           used_at = CASE WHEN attempts + 1 >= $2 THEN NOW() ELSE used_at END
+       WHERE id = $1 AND used_at IS NULL`,
+      [row.id, CODE_ATTEMPTS],
+    )
+    throw invalidCode()
   }
 
   const client = await pool.connect()
@@ -267,26 +300,23 @@ export async function confirmEmail(body) {
     const updated = await client.query(
       `UPDATE email_confirmation_tokens
        SET used_at = NOW()
-       WHERE id = $1 AND used_at IS NULL
+       WHERE id = $1 AND used_at IS NULL AND token_hash = $2
        RETURNING user_id`,
-      [row.id],
+      [row.id, hashToken(code)],
     )
-    if (!updated.rows[0]) {
-      throw new AuthError(400, 'INVALID_CONFIRMATION_TOKEN', 'El enlace de confirmación no es válido o expiró.')
-    }
+    if (!updated.rows[0]) throw invalidCode()
 
-    const userResult = await client.query(
+    const confirmed = await client.query(
       `UPDATE users
        SET email_confirmed = TRUE
        WHERE id = $1
        RETURNING id, email, role`,
-      [updated.rows[0].user_id],
+      [user.id],
     )
-    const user = userResult.rows[0]
-    const accessToken = signAccessToken(user)
+    const accessToken = signAccessToken(confirmed.rows[0])
     await persistSession(client, user.id, accessToken)
     await client.query('COMMIT')
-    return toAuthEnvelope(user, accessToken)
+    return toAuthEnvelope(confirmed.rows[0], accessToken)
   } catch (error) {
     await client.query('ROLLBACK')
     throw error

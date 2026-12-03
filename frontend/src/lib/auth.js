@@ -20,25 +20,13 @@ export async function registerAccount(body) {
   })
 }
 
-const confirmations = new Map()
-
-export function confirmEmail(token) {
-  if (!confirmations.has(token)) {
-    const pending = api('/api/v1/auth/email/confirm', {
-      method: 'POST',
-      body: JSON.stringify({ token }),
-    })
-      .then((data) => {
-        saveSession(data)
-        return data
-      })
-      .catch((error) => {
-        confirmations.delete(token)
-        throw error
-      })
-    confirmations.set(token, pending)
-  }
-  return confirmations.get(token)
+export async function confirmEmail(email, code) {
+  const data = await api('/api/v1/auth/email/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ email, code }),
+  })
+  saveSession(data)
+  return data
 }
 
 export async function loginAccount(email, password) {
