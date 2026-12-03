@@ -7,7 +7,7 @@ import { Field } from '../../components/ui/Field.jsx'
 import { Input, Select, Textarea } from '../../components/ui/Input.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
 import { kycCtaLabel, kycEntryPath, KYC_NONE } from '../../lib/kycLabels.js'
-import { fieldErrorsFromApi, patchAspirantProfile } from '../../lib/profile.js'
+import { fieldErrorsFromApi, downloadAspirantCv, patchAspirantProfile, uploadAspirantCv } from '../../lib/profile.js'
 import { AVAILABILITY_OPTIONS, specialtyOptions } from '../../lib/profileLabels.js'
 
 function CheckItem({ label, ready }) {
@@ -37,6 +37,10 @@ export function ProfileEditorPage() {
   const [errors, setErrors] = useState({})
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [cvFile, setCvFile] = useState(null)
+  const [cvInputKey, setCvInputKey] = useState(0)
+  const [cvError, setCvError] = useState('')
+  const [cvUploading, setCvUploading] = useState(false)
 
   useEffect(() => {
     if (!data?.profile) return
@@ -82,6 +86,29 @@ export function ProfileEditorPage() {
       })
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function handleCvSubmit(event) {
+    event.preventDefault()
+    if (!cvFile) {
+      setCvError('Elige un PDF.')
+      return
+    }
+    setCvUploading(true)
+    setCvError('')
+    try {
+      const result = await uploadAspirantCv(cvFile)
+      setData((current) => ({
+        ...current,
+        profile: { ...current.profile, cv: result.cv },
+      }))
+      setCvFile(null)
+      setCvInputKey((current) => current + 1)
+    } catch (err) {
+      setCvError(err.message || 'No se pudo adjuntar el PDF.')
+    } finally {
+      setCvUploading(false)
     }
   }
 
@@ -207,6 +234,43 @@ export function ProfileEditorPage() {
             <Button type="submit" variant="primary" disabled={saving} style={{ alignSelf: 'start' }}>
               {saving ? 'Guardando…' : 'Guardar'}
             </Button>
+          </form>
+
+          <form className="stack" onSubmit={handleCvSubmit} style={{ marginTop: 'var(--space-6)' }}>
+            <h2 style={{ fontSize: '1.2rem' }}>Hoja de vida</h2>
+            <p className="hint" style={{ margin: 0 }}>
+              PDF complementario. El reclutador lo descarga después de registrar interés.
+            </p>
+            {data?.profile?.cv ? (
+              <p className="hint" style={{ margin: 0 }}>
+                Archivo actual: {data.profile.cv.fileName}
+              </p>
+            ) : (
+              <p className="muted" style={{ margin: 0 }}>Todavía no hay un PDF.</p>
+            )}
+            <Field label="Archivo PDF" htmlFor="hoja" error={cvError}>
+              <Input
+                key={cvInputKey}
+                id="hoja"
+                type="file"
+                accept="application/pdf,.pdf"
+                onChange={(event) => setCvFile(event.target.files?.[0] || null)}
+              />
+            </Field>
+            <Button type="submit" variant="secondary" disabled={cvUploading} style={{ alignSelf: 'start' }}>
+              {cvUploading ? 'Adjuntando…' : 'Adjuntar PDF'}
+            </Button>
+            {data?.profile?.cv ? (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={cvUploading}
+                style={{ alignSelf: 'start' }}
+                onClick={() => downloadAspirantCv().catch((err) => setCvError(err.message))}
+              >
+                Descargar PDF
+              </Button>
+            ) : null}
           </form>
 
           <div className="stack">

@@ -2,6 +2,7 @@ import { pool } from '../db.js'
 import { getProfileKycStatus } from '../kyc/kyc.service.js'
 import { computeCompleteness } from './completeness.js'
 import { listChildren } from './children.service.js'
+import { mapCv } from './cv.service.js'
 import { ProfileError, fieldError, requireJsonObject } from './errors.js'
 
 export { ProfileError }
@@ -37,6 +38,7 @@ function mapAspirant(row) {
     linkedinUrl: row.linkedin_url,
     githubUrl: row.github_url,
     portfolioUrl: row.portfolio_url,
+    cv: mapCv(row),
     completenessPct: row.completeness_pct,
     updatedAt: row.updated_at,
   }

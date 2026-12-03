@@ -1,5 +1,7 @@
 import 'dotenv/config'
 import { once } from 'node:events'
+import { unlink } from 'node:fs/promises'
+import path from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createApp } from '../src/app.js'
@@ -47,6 +49,29 @@ async function confirmRegistration(result) {
   })
   assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data))
   return confirmed.data.token
+}
+
+async function uploadCv(token, bytes, name, type = 'application/pdf') {
+  const form = new FormData()
+  form.append('file', new Blob([bytes], { type }), name)
+  const response = await fetch(`${baseUrl}/api/v1/aspirante/perfil/hoja-de-vida`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  })
+  const text = await response.text()
+  return { status: response.status, data: text ? JSON.parse(text) : null }
+}
+
+async function downloadFile(filePath, token) {
+  const response = await fetch(`${baseUrl}${filePath}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  return {
+    status: response.status,
+    type: response.headers.get('content-type'),
+    body: Buffer.from(await response.arrayBuffer()),
+  }
 }
 
 before(async () => {
@@ -105,6 +130,16 @@ before(async () => {
 
 after(async () => {
   if (createdEmails.length > 0) {
+    const stored = await pool.query(
+      `SELECT ap.cv_stored_name
+       FROM aspirant_profiles ap
+       JOIN users u ON u.id = ap.user_id
+       WHERE u.email = ANY($1::text[]) AND ap.cv_stored_name IS NOT NULL`,
+      [createdEmails],
+    )
+    for (const row of stored.rows) {
+      await unlink(path.resolve('data/cv', path.basename(row.cv_stored_name))).catch(() => {})
+    }
     await pool.query('DELETE FROM users WHERE email = ANY($1::text[])', [createdEmails])
   }
   if (server) await new Promise((resolve) => server.close(resolve))
@@ -373,5 +408,69 @@ describe('API Perfiles', { concurrency: false }, () => {
 
     const me = await request('/api/v1/auth/me', { token: asp2Token })
     assert.equal(me.data.profileSummary.kycStatus, 'pendiente')
+  })
+
+  test('hoja de vida: el aspirante adjunta el PDF y el reclutador lo baja tras el interés', async () => {
+    const profile = await request('/api/v1/aspirante/perfil', { token: aspToken })
+    const profileId = profile.data.profile.id
+    assert.equal(profile.data.profile.cv, null)
+
+    const missing = await downloadFile(`/api/v1/aspirante/perfil/hoja-de-vida`, aspToken)
+    assert.equal(missing.status, 404)
+
+    const notPdf = await uploadCv(aspToken, Buffer.from('esto no es un pdf'), 'notas.txt', 'text/plain')
+    assert.equal(notPdf.status, 400)
+    assert.equal(notPdf.data.error.code, 'VALIDATION_ERROR')
+
+    const first = Buffer.from('%PDF-1.4\n% primero\ntrailer<<>>\n%%EOF')
+    const uploaded = await uploadCv(aspToken, first, 'Ana Perez.pdf')
+    assert.equal(uploaded.status, 201)
+    assert.equal(uploaded.data.cv.fileName, 'Ana Perez.pdf')
+
+    const saved = await request('/api/v1/aspirante/perfil', { token: aspToken })
+    assert.equal(saved.data.profile.cv.fileName, 'Ana Perez.pdf')
+
+    const own = await downloadFile('/api/v1/aspirante/perfil/hoja-de-vida', aspToken)
+    assert.equal(own.status, 200)
+    assert.equal(own.type, 'application/pdf')
+    assert.equal(own.body.subarray(0, 5).toString(), '%PDF-')
+    assert.match(own.body.toString(), /primero/)
+
+    const hidden = await downloadFile(`/api/v1/reclutador/candidatos/${profileId}/hoja-de-vida`, recToken)
+    assert.equal(hidden.status, 404)
+    const beforeInterest = await request(`/api/v1/reclutador/candidatos/${profileId}`, { token: recToken })
+    assert.equal(beforeInterest.status, 200)
+    assert.equal(beforeInterest.data.cv, undefined)
+    assert.equal(beforeInterest.data.email, undefined)
+
+    const second = Buffer.from('%PDF-1.4\n% segundo\ntrailer<<>>\n%%EOF')
+    const replaced = await uploadCv(aspToken, second, 'Ana Perez actualizada.pdf')
+    assert.equal(replaced.status, 201)
+    const ownAgain = await downloadFile('/api/v1/aspirante/perfil/hoja-de-vida', aspToken)
+    assert.match(ownAgain.body.toString(), /segundo/)
+    assert.doesNotMatch(ownAgain.body.toString(), /primero/)
+
+    const interest = await request(`/api/v1/reclutador/candidatos/${profileId}/interes`, {
+      method: 'POST',
+      token: recToken,
+      body: { note: 'Quiero ver la hoja de vida' },
+    })
+    assert.equal(interest.status, 201)
+
+    const ficha = await request(`/api/v1/reclutador/candidatos/${profileId}`, { token: recToken })
+    assert.equal(ficha.data.email, aspEmail)
+    assert.equal(ficha.data.cv.fileName, 'Ana Perez actualizada.pdf')
+
+    const shared = await downloadFile(`/api/v1/reclutador/candidatos/${profileId}/hoja-de-vida`, recToken)
+    assert.equal(shared.status, 200)
+    assert.match(shared.body.toString(), /segundo/)
+
+    const recruiterUpload = await uploadCv(recToken, first, 'no.pdf')
+    assert.equal(recruiterUpload.status, 403)
+    const aspirantDownload = await downloadFile(`/api/v1/reclutador/candidatos/${profileId}/hoja-de-vida`, aspToken)
+    assert.equal(aspirantDownload.status, 403)
+
+    const oversized = await uploadCv(aspToken, Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(5 * 1024 * 1024)]), 'grande.pdf')
+    assert.equal(oversized.status, 400)
   })
 })

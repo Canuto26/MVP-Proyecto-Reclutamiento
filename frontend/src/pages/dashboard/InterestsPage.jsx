@@ -4,7 +4,7 @@ import { Shell } from '../../components/layout/Shell.jsx'
 import { KycBadge } from '../../components/kyc/KycBadge.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
-import { listInterests } from '../../lib/dashboard.js'
+import { cancelInterest, listInterests } from '../../lib/dashboard.js'
 import { logoutAccount } from '../../lib/auth.js'
 import { formatKycWhen } from '../../lib/kycLabels.js'
 
@@ -13,6 +13,7 @@ export function InterestsPage() {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [cancellingId, setCancellingId] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -32,6 +33,19 @@ export function InterestsPage() {
       cancelled = true
     }
   }, [])
+
+  async function handleCancel(item) {
+    setCancellingId(item.candidate.id)
+    setError('')
+    try {
+      await cancelInterest(item.candidate.id)
+      setItems((current) => current.filter((entry) => entry.candidate.id !== item.candidate.id))
+    } catch (err) {
+      setError(err.message || 'No se pudo cancelar el interés.')
+    } finally {
+      setCancellingId('')
+    }
+  }
 
   async function handleLogout() {
     await logoutAccount()
@@ -103,6 +117,14 @@ export function InterestsPage() {
                 <div className="candidate__actions">
                   <Button variant="primary" to={`/candidatos/${item.candidate.id}`}>
                     Ver ficha
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={cancellingId === item.candidate.id}
+                    onClick={() => handleCancel(item)}
+                  >
+                    {cancellingId === item.candidate.id ? 'Cancelando…' : 'Cancelar interés'}
                   </Button>
                 </div>
               </article>

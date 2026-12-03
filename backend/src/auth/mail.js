@@ -1,4 +1,5 @@
 export async function sendConfirmationCode(email, code) {
+  if (process.env.NODE_ENV === 'test') return false
   const host = process.env.SMTP_HOST
   if (!host) return false
 
