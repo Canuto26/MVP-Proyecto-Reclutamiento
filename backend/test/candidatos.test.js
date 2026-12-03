@@ -629,6 +629,53 @@ describe('API listado candidatos', { concurrency: false }, () => {
     assert.equal(fichaElena.data.email, undefined)
   })
 
+  test('DELETE interés quita el correo y un segundo intento responde 404', async () => {
+    const created = await request(`/api/v1/reclutador/candidatos/${elenaId}/interes`, {
+      method: 'POST',
+      token: recToken,
+      body: { note: 'Interés para cancelar' },
+    })
+    assert.equal(created.status, 201)
+
+    const again = await request(`/api/v1/reclutador/candidatos/${elenaId}/interes`, {
+      method: 'POST',
+      token: recToken,
+      body: {},
+    })
+    assert.equal(again.status, 201)
+
+    const visible = await request(`/api/v1/reclutador/candidatos/${elenaId}`, { token: recToken })
+    assert.equal(visible.data.email, elenaEmail)
+
+    const removed = await request(`/api/v1/reclutador/candidatos/${elenaId}/interes`, {
+      method: 'DELETE',
+      token: recToken,
+    })
+    assert.equal(removed.status, 204)
+
+    const hidden = await request(`/api/v1/reclutador/candidatos/${elenaId}`, { token: recToken })
+    assert.equal(hidden.data.email, undefined)
+    const listed = await request('/api/v1/reclutador/intereses', { token: recToken })
+    assert.equal(listed.data.items.some((item) => item.candidate.id === elenaId), false)
+
+    const missing = await request(`/api/v1/reclutador/candidatos/${elenaId}/interes`, {
+      method: 'DELETE',
+      token: recToken,
+    })
+    assert.equal(missing.status, 404)
+
+    const forbidden = await request(`/api/v1/reclutador/candidatos/${elenaId}/interes`, {
+      method: 'DELETE',
+      token: aspToken,
+    })
+    assert.equal(forbidden.status, 403)
+
+    const noAuth = await request(`/api/v1/reclutador/candidatos/${elenaId}/interes`, {
+      method: 'DELETE',
+    })
+    assert.equal(noAuth.status, 401)
+  })
+
   test('intereses: 401/403, aislamiento entre reclutadores, body inválido', async () => {
     const noAuth = await request('/api/v1/reclutador/intereses')
     assert.equal(noAuth.status, 401)

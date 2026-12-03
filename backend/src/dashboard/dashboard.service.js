@@ -246,7 +246,12 @@ export async function getCandidate(user, profileId) {
     experiences: children.experiences,
     certifications: children.certifications,
   }
-  if (email) payload.email = email
+  if (email) {
+    payload.email = email
+    if (row.cv_file_name) {
+      payload.cv = { fileName: row.cv_file_name, sizeBytes: row.cv_size_bytes }
+    }
+  }
   return payload
 }
 
@@ -293,6 +298,20 @@ export async function registerInterest(user, profileId, body) {
   )
   const row = inserted.rows[0]
   return { id: row.id, createdAt: row.created_at, email: candidate.rows[0].email }
+}
+
+export async function cancelInterest(user, profileId) {
+  const id = requireUuid(profileId)
+  const recruiterProfileId = await requireRecruiterProfileId(user.id)
+  const deleted = await pool.query(
+    `DELETE FROM recruiter_interests
+     WHERE recruiter_profile_id = $1 AND aspirant_profile_id = $2
+     RETURNING id`,
+    [recruiterProfileId, id],
+  )
+  if (!deleted.rows.length) {
+    throw new ProfileError(404, 'NOT_FOUND', 'No se encontró el interés.')
+  }
 }
 
 export async function listInterests(user) {

@@ -5,7 +5,7 @@ import { KycBadge } from '../../components/kyc/KycBadge.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { ProfileLoadState } from '../../hooks/useAspirantProfile.jsx'
-import { getCandidate } from '../../lib/dashboard.js'
+import { cancelInterest, downloadCandidateCv, getCandidate } from '../../lib/dashboard.js'
 import { recruiterVerifiedLine } from '../../lib/kycLabels.js'
 import {
   ACADEMIC_LABELS,
@@ -19,6 +19,8 @@ export function CandidateDetailPage() {
   const [candidate, setCandidate] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [cvError, setCvError] = useState('')
+  const [cancelling, setCancelling] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -39,6 +41,20 @@ export function CandidateDetailPage() {
       cancelled = true
     }
   }, [profileId])
+
+  async function handleCancelInterest() {
+    setCancelling(true)
+    setCvError('')
+    try {
+      await cancelInterest(profileId)
+      const payload = await getCandidate(profileId)
+      setCandidate(payload)
+    } catch (err) {
+      setCvError(err.message || 'No se pudo cancelar el interés.')
+    } finally {
+      setCancelling(false)
+    }
+  }
 
   const links = [
     candidate?.githubUrl ? { href: candidate.githubUrl, label: 'GitHub' } : null,
@@ -157,6 +173,16 @@ export function CandidateDetailPage() {
               <p>
                 <a href={`mailto:${candidate.email}`}>{candidate.email}</a>
               </p>
+              {candidate.cv ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => downloadCandidateCv(profileId).catch((err) => setCvError(err.message))}
+                >
+                  Descargar hoja de vida
+                </Button>
+              ) : null}
+              {cvError ? <p className="field__error">{cvError}</p> : null}
             </>
           ) : (
             <p className="hint">
@@ -166,9 +192,20 @@ export function CandidateDetailPage() {
           )}
 
           <div className="btn-group" style={{ marginTop: 'var(--space-6)' }}>
-            <Button variant="primary" to={`/candidatos/${profileId}/interes`}>
-              Registrar interés
-            </Button>
+            {candidate?.email ? (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={cancelling}
+                onClick={handleCancelInterest}
+              >
+                {cancelling ? 'Cancelando…' : 'Cancelar interés'}
+              </Button>
+            ) : (
+              <Button variant="primary" to={`/candidatos/${profileId}/interes`}>
+                Registrar interés
+              </Button>
+            )}
             <Button variant="secondary" to="/candidatos">
               Volver
             </Button>

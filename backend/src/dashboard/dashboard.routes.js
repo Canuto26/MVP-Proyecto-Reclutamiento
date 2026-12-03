@@ -8,7 +8,9 @@ import {
   listCandidates,
   listInterests,
   registerInterest,
+  cancelInterest,
 } from './dashboard.service.js'
+import { cvContentDisposition, readCandidateCv } from '../profile/cv.service.js'
 
 export const dashboardRouter = Router()
 
@@ -54,9 +56,27 @@ dashboardRouter.get(
   }),
 )
 
+dashboardRouter.get(
+  '/reclutador/candidatos/:profileId/hoja-de-vida',
+  ...reclutador(async (req, res) => {
+    const file = await readCandidateCv(req.user, req.params.profileId)
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', cvContentDisposition(file.fileName))
+    res.send(file.body)
+  }),
+)
+
 dashboardRouter.post(
   '/reclutador/candidatos/:profileId/interes',
   ...reclutador(async (req, res) => {
     res.status(201).json(await registerInterest(req.user, req.params.profileId, req.body))
+  }),
+)
+
+dashboardRouter.delete(
+  '/reclutador/candidatos/:profileId/interes',
+  ...reclutador(async (req, res) => {
+    await cancelInterest(req.user, req.params.profileId)
+    res.status(204).end()
   }),
 )

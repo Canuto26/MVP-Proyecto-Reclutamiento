@@ -1,4 +1,4 @@
-import { api } from './api.js'
+import { api, downloadFile } from './api.js'
 
 export function listCandidates(params = {}) {
   const query = new URLSearchParams()
@@ -13,12 +13,20 @@ export function getCandidate(profileId) {
   return api(`/api/v1/reclutador/candidatos/${profileId}`)
 }
 
+export function downloadCandidateCv(profileId) {
+  return downloadFile(`/api/v1/reclutador/candidatos/${profileId}/hoja-de-vida`, 'hoja-de-vida.pdf')
+}
+
 export function registerInterest(profileId, note) {
   const text = String(note || '').trim()
   return api(`/api/v1/reclutador/candidatos/${profileId}/interes`, {
     method: 'POST',
     body: JSON.stringify({ note: text || null }),
   })
+}
+
+export function cancelInterest(profileId) {
+  return api(`/api/v1/reclutador/candidatos/${profileId}/interes`, { method: 'DELETE' })
 }
 
 export function listInterests() {

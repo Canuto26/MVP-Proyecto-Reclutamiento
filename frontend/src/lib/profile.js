@@ -1,4 +1,4 @@
-import { api } from './api.js'
+import { api, downloadFile } from './api.js'
 
 export function getAspirantProfile() {
   return api('/api/v1/aspirante/perfil')
@@ -9,6 +9,16 @@ export function patchAspirantProfile(body) {
     method: 'PATCH',
     body: JSON.stringify(body),
   })
+}
+
+export function uploadAspirantCv(file) {
+  const body = new FormData()
+  body.append('file', file)
+  return api('/api/v1/aspirante/perfil/hoja-de-vida', { method: 'POST', body })
+}
+
+export function downloadAspirantCv() {
+  return downloadFile('/api/v1/aspirante/perfil/hoja-de-vida', 'hoja-de-vida.pdf')
 }
 
 export function listCompetencies() {

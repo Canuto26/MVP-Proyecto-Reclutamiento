@@ -1,7 +1,10 @@
 import { Router } from 'express'
+import multer from 'multer'
 import { sendError } from '../http.js'
 import { requireAuth } from '../auth/requireAuth.js'
 import { requireRole } from '../auth/requireRole.js'
+import { CV_MAX_BYTES, cvContentDisposition, readAspirantCv, saveAspirantCv } from './cv.service.js'
+import { fieldError } from './errors.js'
 import {
   ProfileError,
   getAspirantProfile,
@@ -72,6 +75,42 @@ profileRouter.patch(
   '/aspirante/perfil',
   ...aspirante(async (req, res) => {
     res.json(await patchAspirantProfile(req.user, req.body))
+  }),
+)
+
+const cvUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: CV_MAX_BYTES, files: 1 },
+})
+
+function sendPdf(res, file) {
+  res.setHeader('Content-Type', 'application/pdf')
+  res.setHeader('Content-Disposition', cvContentDisposition(file.fileName))
+  res.send(file.body)
+}
+
+profileRouter.post('/aspirante/perfil/hoja-de-vida', requireAuth, requireRole('aspirante'), (req, res, next) => {
+  cvUpload.single('file')(req, res, (error) => {
+    if (error?.code === 'LIMIT_FILE_SIZE') {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'El PDF no puede superar 5 MB.', [
+        fieldError('file', 'El PDF no puede superar 5 MB.'),
+      ])
+    }
+    if (error) return next(error)
+    return next()
+  })
+}, async (req, res, next) => {
+  try {
+    res.status(201).json(await saveAspirantCv(req.user, req.file))
+  } catch (error) {
+    handleProfileError(error, res, next)
+  }
+})
+
+profileRouter.get(
+  '/aspirante/perfil/hoja-de-vida',
+  ...aspirante(async (req, res) => {
+    sendPdf(res, await readAspirantCv(req.user))
   }),
 )
 
