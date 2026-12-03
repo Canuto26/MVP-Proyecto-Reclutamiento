@@ -26,7 +26,9 @@ export function LoginPage() {
       const session = await loginAccount(email, password)
       navigate(homePathForRole(session.user.role))
     } catch (err) {
-      if (err.status === 401 || err.code === 'INVALID_CREDENTIALS') {
+      if (err.code === 'EMAIL_NOT_CONFIRMED') {
+        setError(err.message)
+      } else if (err.status === 401 || err.code === 'INVALID_CREDENTIALS') {
         setError(LOGIN_ERROR_GENERIC)
       } else {
         setError('No se pudo iniciar sesión. ¿Está la API en marcha?')

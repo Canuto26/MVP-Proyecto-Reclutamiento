@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { FormBrand, FormPanel } from '../../components/layout/FormPanel.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Checkbox } from '../../components/ui/Checkbox.jsx'
@@ -7,11 +7,12 @@ import { Field } from '../../components/ui/Field.jsx'
 import { Input, Select } from '../../components/ui/Input.jsx'
 import {
   PROGRAMA_FIJO,
-  homePathForRole,
   registerAccount,
   validateConsent,
   validatePasswords,
+  validatePersonName,
 } from '../../lib/auth.js'
+import { CheckEmailNotice } from './CheckEmailNotice.jsx'
 
 const INITIAL = {
   fullName: '',
@@ -24,10 +25,10 @@ const INITIAL = {
 }
 
 export function RegisterAspirantePage() {
-  const navigate = useNavigate()
   const [form, setForm] = useState(INITIAL)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  const [pendingConfirmation, setPendingConfirmation] = useState(null)
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
@@ -37,7 +38,8 @@ export function RegisterAspirantePage() {
     event.preventDefault()
 
     const nextErrors = {}
-    if (!form.fullName.trim()) nextErrors.fullName = 'Ingresa tu nombre completo.'
+    const nameError = validatePersonName(form.fullName, 'Ingresa tu nombre completo.')
+    if (nameError) nextErrors.fullName = nameError
     if (!form.email.trim()) nextErrors.email = 'Ingresa un correo electrónico.'
     if (!form.academicStatus) nextErrors.academicStatus = 'Selecciona tu condición académica.'
 
@@ -52,7 +54,7 @@ export function RegisterAspirantePage() {
 
     setSubmitting(true)
     try {
-      const session = await registerAccount({
+      const created = await registerAccount({
         email: form.email.trim(),
         password: form.password,
         role: 'aspirante',
@@ -63,16 +65,35 @@ export function RegisterAspirantePage() {
           program: form.program,
         },
       })
-      navigate(homePathForRole(session.user.role))
+      setPendingConfirmation({
+        email: form.email.trim(),
+        confirmationCode: created.confirmationCode || '',
+      })
     } catch (error) {
+      const nameDetail = error.details?.find((detail) => detail.field === 'aspirante.fullName')
       if (error.code === 'EMAIL_EXISTS') {
         setErrors({ email: 'Ya existe una cuenta con ese correo.' })
+      } else if (nameDetail) {
+        setErrors({ fullName: nameDetail.message })
       } else {
         setErrors({ email: error.message || 'No se pudo crear la cuenta. Intenta de nuevo.' })
       }
     } finally {
       setSubmitting(false)
     }
+  }
+
+  if (pendingConfirmation) {
+    return (
+      <main className="page page--center">
+        <div className="animate-in">
+          <CheckEmailNotice
+            email={pendingConfirmation.email}
+            confirmationCode={pendingConfirmation.confirmationCode}
+          />
+        </div>
+      </main>
+    )
   }
 
   return (

@@ -12,6 +12,15 @@ export function validatePasswords(password, confirm) {
   return null
 }
 
+const PERSON_NAME = /^[\p{L}]+(?:[ -][\p{L}]+)*$/u
+
+export function validatePersonName(value, emptyMessage) {
+  const name = String(value || '').trim()
+  if (!name) return emptyMessage
+  if (!PERSON_NAME.test(name)) return 'El nombre de la persona no admite cifras.'
+  return null
+}
+
 export function validateConsent(accepted) {
   if (!accepted) {
     return 'Debes aceptar el aviso de privacidad para crear la cuenta.'

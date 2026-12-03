@@ -8,14 +8,22 @@ export {
   homePathForRole,
   validateConsent,
   validatePasswords,
+  validatePersonName,
 } from './authValidation.js'
 
 export { clearSession, getSession }
 
 export async function registerAccount(body) {
-  const data = await api('/api/v1/auth/register', {
+  return api('/api/v1/auth/register', {
     method: 'POST',
     body: JSON.stringify(body),
+  })
+}
+
+export async function confirmEmail(email, code) {
+  const data = await api('/api/v1/auth/email/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ email, code }),
   })
   saveSession(data)
   return data

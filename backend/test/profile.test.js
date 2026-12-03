@@ -39,6 +39,16 @@ async function request(path, { method = 'GET', body, token } = {}) {
   return { status: response.status, data }
 }
 
+async function confirmRegistration(result) {
+  assert.equal(result.status, 201, JSON.stringify(result.data))
+  const confirmed = await request('/api/v1/auth/email/confirm', {
+    method: 'POST',
+    body: { email: result.data.email, code: result.data.confirmationCode },
+  })
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data))
+  return confirmed.data.token
+}
+
 before(async () => {
   server = createApp().listen(0)
   await once(server, 'listening')
@@ -58,8 +68,7 @@ before(async () => {
       },
     },
   })
-  assert.equal(asp.status, 201, JSON.stringify(asp.data))
-  aspToken = asp.data.token
+  aspToken = await confirmRegistration(asp)
 
   const asp2 = await request('/api/v1/auth/register', {
     method: 'POST',
@@ -75,8 +84,7 @@ before(async () => {
       },
     },
   })
-  assert.equal(asp2.status, 201)
-  asp2Token = asp2.data.token
+  asp2Token = await confirmRegistration(asp2)
 
   const rec = await request('/api/v1/auth/register', {
     method: 'POST',
@@ -92,8 +100,7 @@ before(async () => {
       },
     },
   })
-  assert.equal(rec.status, 201)
-  recToken = rec.data.token
+  recToken = await confirmRegistration(rec)
 })
 
 after(async () => {

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import jwt from 'jsonwebtoken'
 import { createApp } from '../src/app.js'
 import { pool } from '../src/db.js'
-import { FORGOT_MESSAGE } from '../src/auth/auth.service.js'
+import { FORGOT_MESSAGE, REGISTER_MESSAGE } from '../src/auth/auth.service.js'
 import { hashToken } from '../src/auth/jwt.js'
 
 process.env.NODE_ENV = 'test'
@@ -84,29 +84,96 @@ after(async () => {
 })
 
 describe('API Auth', { concurrency: false }, () => {
-test('POST /auth/register crea aspirante y reclutador (201)', async () => {
+async function confirmRegistration(result) {
+  assert.equal(result.status, 201, JSON.stringify(result.data))
+  assert.equal(result.data.message, REGISTER_MESSAGE)
+  assert.equal(result.data.token, undefined)
+  const confirmed = await request('/api/v1/auth/email/confirm', {
+    method: 'POST',
+    body: { email: result.data.email, code: result.data.confirmationCode },
+  })
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data))
+  assert.ok(confirmed.data.token)
+  return confirmed.data
+}
+
+test('POST /auth/register deja la cuenta pendiente hasta que coincida el código', async () => {
   const asp = await request('/api/v1/auth/register', {
     method: 'POST',
     body: aspiranteBody(aspEmail),
   })
   assert.equal(asp.status, 201)
-  assert.equal(asp.data.user.role, 'aspirante')
-  assert.ok(asp.data.token)
-  assert.equal(asp.data.user.email, aspEmail)
+  assert.equal(asp.data.message, REGISTER_MESSAGE)
+  assert.equal(asp.data.token, undefined)
+
+  const pending = await request('/api/v1/auth/login', {
+    method: 'POST',
+    body: { email: aspEmail, password },
+  })
+  assert.equal(pending.status, 403)
+  assert.equal(pending.data.error.code, 'EMAIL_NOT_CONFIRMED')
+
+  const wrongCode = asp.data.confirmationCode === '000000' ? '000001' : '000000'
+  const wrong = await request('/api/v1/auth/email/confirm', {
+    method: 'POST',
+    body: { email: aspEmail, code: wrongCode },
+  })
+  assert.equal(wrong.status, 400)
+  assert.equal(wrong.data.error.code, 'INVALID_CONFIRMATION_CODE')
+
+  const stillPending = await request('/api/v1/auth/login', {
+    method: 'POST',
+    body: { email: aspEmail, password },
+  })
+  assert.equal(stillPending.status, 403)
+
+  const confirmed = await confirmRegistration(asp)
+  assert.equal(confirmed.user.role, 'aspirante')
+  assert.equal(confirmed.user.email, aspEmail)
+
+  const reused = await request('/api/v1/auth/email/confirm', {
+    method: 'POST',
+    body: { email: aspEmail, code: asp.data.confirmationCode },
+  })
+  assert.equal(reused.status, 400)
+  assert.equal(reused.data.error.code, 'INVALID_CONFIRMATION_CODE')
+
+  const numericName = await request('/api/v1/auth/register', {
+    method: 'POST',
+    body: {
+      ...aspiranteBody(`num.${stamp}@apto.test`),
+      aspirante: { ...aspiranteBody(aspEmail).aspirante, fullName: 'Ana 2' },
+    },
+  })
+  assert.equal(numericName.status, 400)
+  assert.equal(numericName.data.error.code, 'VALIDATION_ERROR')
+  assert.equal(numericName.data.error.details[0].field, 'aspirante.fullName')
+
+  const numericContact = await request('/api/v1/auth/register', {
+    method: 'POST',
+    body: {
+      ...reclutadorBody(`contacto.${stamp}@apto.test`),
+      reclutador: { ...reclutadorBody(recEmail).reclutador, contactName: 'Luis 2' },
+    },
+  })
+  assert.equal(numericContact.status, 400)
+  assert.equal(numericContact.data.error.details[0].field, 'reclutador.contactName')
 
   const rec = await request('/api/v1/auth/register', {
     method: 'POST',
-    body: reclutadorBody(recEmail),
+    body: {
+      ...reclutadorBody(recEmail),
+      reclutador: { ...reclutadorBody(recEmail).reclutador, companyName: 'Demo 2 SAS' },
+    },
   })
-  assert.equal(rec.status, 201)
-  assert.equal(rec.data.user.role, 'reclutador')
-  assert.ok(rec.data.token)
+  const confirmedRec = await confirmRegistration(rec)
+  assert.equal(confirmedRec.user.role, 'reclutador')
 
   const resetUser = await request('/api/v1/auth/register', {
     method: 'POST',
     body: aspiranteBody(resetEmail),
   })
-  assert.equal(resetUser.status, 201)
+  await confirmRegistration(resetUser)
 })
 
 test('POST /auth/register sin consentimiento o contraseña corta → 400', async () => {
@@ -156,7 +223,7 @@ test('el alta persiste hash bcrypt y perfil mínimo', async () => {
      WHERE u.email = $1`,
     [recEmail],
   )
-  assert.equal(rec.rows[0].company_name, 'Demo SAS')
+  assert.equal(rec.rows[0].company_name, 'Demo 2 SAS')
 })
 
 test('POST /auth/login OK emite JWT con sub, role y exp', async () => {
