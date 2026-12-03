@@ -67,7 +67,7 @@ function reclutador(handler) {
 profileRouter.get(
   '/aspirante/perfil',
   ...aspirante(async (req, res) => {
-    res.json(await getAspirantProfile(req.user))
+    res.json(await getAspirantProfile(req.user, { includePortfolioPreview: true }))
   }),
 )
 

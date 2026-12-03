@@ -34,3 +34,7 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.field-grid__wide {
+  grid-column: 1 / -1;
+}

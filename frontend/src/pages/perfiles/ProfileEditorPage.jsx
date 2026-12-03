@@ -11,6 +11,7 @@ import { kycCtaLabel, kycEntryPath, KYC_NONE } from '../../lib/kycLabels.js'
 import { fieldErrorsFromApi, downloadAspirantCv, patchAspirantProfile, uploadAspirantCv } from '../../lib/profile.js'
 import { validatePersonName } from '../../lib/auth.js'
 import { AVAILABILITY_OPTIONS, WORK_MODALITY_OPTIONS } from '../../lib/profileLabels.js'
+import { PortfolioFrame } from '../../components/profile/PortfolioFrame.jsx'
 
 function CheckItem({ label, ready }) {
   return (
@@ -36,6 +37,7 @@ export function ProfileEditorPage() {
     workModality: '',
     linkedinUrl: '',
     githubUrl: '',
+    portfolioUrl: '',
   })
   const [errors, setErrors] = useState({})
   const [saved, setSaved] = useState(false)
@@ -55,6 +57,7 @@ export function ProfileEditorPage() {
       workModality: data.profile.workModality || '',
       linkedinUrl: data.profile.linkedinUrl || '',
       githubUrl: data.profile.githubUrl || '',
+      portfolioUrl: data.profile.portfolioUrl || '',
     })
   }, [data])
 
@@ -80,6 +83,7 @@ export function ProfileEditorPage() {
         workModality: form.workModality || null,
         linkedinUrl: form.linkedinUrl.trim() || null,
         githubUrl: form.githubUrl.trim() || null,
+        portfolioUrl: form.portfolioUrl.trim() || null,
       })
       setData(payload)
       setErrors({})
@@ -244,6 +248,28 @@ export function ProfileEditorPage() {
                   onChange={(event) => update('githubUrl', event.target.value)}
                 />
               </Field>
+              <div className="field-grid__wide">
+                <Field
+                  label="Portafolio (opcional)"
+                  htmlFor="pf"
+                  error={errors.portfolioUrl}
+                  hint="Enlace público. Al guardar, el recuadro muestra la página si el sitio lo permite."
+                >
+                  <Input
+                    id="pf"
+                    placeholder="https://…"
+                    value={form.portfolioUrl}
+                    onChange={(event) => update('portfolioUrl', event.target.value)}
+                  />
+                </Field>
+                {form.portfolioUrl.trim() &&
+                form.portfolioUrl.trim() === (data?.profile?.portfolioUrl || '') ? (
+                  <PortfolioFrame
+                    url={data.profile.portfolioUrl}
+                    frameable={Boolean(data.profile.portfolioFrameable)}
+                  />
+                ) : null}
+              </div>
             </div>
             {errors.form ? <p className="field__error">{errors.form}</p> : null}
             {saved ? <p className="hint">Cambios guardados.</p> : null}

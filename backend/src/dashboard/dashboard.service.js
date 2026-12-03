@@ -5,6 +5,7 @@ import { ProfileError, fieldError, requireJsonObject } from '../profile/errors.j
 import { PROFILE_KYC_NONE } from '../kyc/kycStatus.js'
 import { likeContains, parseListQuery } from './dashboard.query.js'
 import { compatibilityIndex } from './compatibility.js'
+import { portfolioFrameableFor } from '../profile/portfolioPreview.js'
 import { computeCompleteness } from '../profile/completeness.js'
 
 export { ProfileError }
@@ -299,6 +300,9 @@ export async function getCandidate(user, profileId) {
         certificationCount: children.certifications.length,
       }).completenessPct,
     }),
+  }
+  if (row.portfolio_url) {
+    payload.portfolioFrameable = await portfolioFrameableFor(row.portfolio_url)
   }
   if (email) {
     payload.email = email

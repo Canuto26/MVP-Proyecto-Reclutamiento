@@ -1,6 +1,7 @@
 import { pool } from '../db.js'
 import { getProfileKycStatus } from '../kyc/kyc.service.js'
 import { computeCompleteness } from './completeness.js'
+import { portfolioFrameableFor } from './portfolioPreview.js'
 import { listChildren } from './children.service.js'
 import { mapCv } from './cv.service.js'
 import { ProfileError, fieldError, requireJsonObject } from './errors.js'
@@ -104,7 +105,7 @@ function publicUser(user) {
   return { id: user.id, email: user.email, role: user.role }
 }
 
-export async function getAspirantProfile(user) {
+export async function getAspirantProfile(user, options = {}) {
   const row = await getAspirantRow(user.id)
   const children = await listChildren(row.id)
   const completeness = computeCompleteness({
@@ -121,9 +122,14 @@ export async function getAspirantProfile(user) {
     row.completeness_pct = completeness.completenessPct
   }
 
+  const profile = mapAspirant(row)
+  if (options.includePortfolioPreview && profile.portfolioUrl) {
+    profile.portfolioFrameable = await portfolioFrameableFor(profile.portfolioUrl)
+  }
+
   return {
     user: publicUser(user),
-    profile: mapAspirant(row),
+    profile,
     completenessPct: completeness.completenessPct,
     readyForKyc: completeness.readyForKyc,
     tier: completeness.tier,
@@ -236,7 +242,7 @@ export async function patchAspirantProfile(user, body) {
     values,
   )
 
-  return getAspirantProfile(user)
+  return getAspirantProfile(user, { includePortfolioPreview: true })
 }
 
 export async function patchRecruiterProfile(user, body) {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Shell } from '../../components/layout/Shell.jsx'
+import { PortfolioFrame } from '../../components/profile/PortfolioFrame.jsx'
 import { KycBadge } from '../../components/kyc/KycBadge.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
@@ -68,7 +69,6 @@ export function CandidateDetailPage() {
   const links = [
     candidate?.githubUrl ? { href: candidate.githubUrl, label: 'GitHub' } : null,
     candidate?.linkedinUrl ? { href: candidate.linkedinUrl, label: 'LinkedIn' } : null,
-    candidate?.portfolioUrl ? { href: candidate.portfolioUrl, label: 'Portafolio' } : null,
   ].filter(Boolean)
 
   const verifiedLine = recruiterVerifiedLine(
@@ -176,18 +176,26 @@ export function CandidateDetailPage() {
             <p className="muted">Sin certificaciones aún.</p>
           )}
 
-          <h3>Enlaces públicos</h3>
-          {links.length > 0 ? (
-            <p>
-              {links.map((link, index) => (
-                <span key={link.href}>
-                  {index > 0 ? ' · ' : null}
-                  <a href={link.href} target="_blank" rel="noreferrer">
-                    {link.label}
-                  </a>
-                </span>
-              ))}
-            </p>
+          <h3>Portafolio</h3>
+          {links.length > 0 || candidate?.portfolioUrl ? (
+            <>
+              <PortfolioFrame
+                url={candidate?.portfolioUrl}
+                frameable={Boolean(candidate?.portfolioFrameable)}
+              />
+              {links.length > 0 ? (
+                <p>
+                  {links.map((link, index) => (
+                    <span key={link.href}>
+                      {index > 0 ? ' · ' : null}
+                      <a href={link.href} target="_blank" rel="noreferrer">
+                        {link.label}
+                      </a>
+                    </span>
+                  ))}
+                </p>
+              ) : null}
+            </>
           ) : (
             <p className="muted">Sin enlaces públicos.</p>
           )}
@@ -209,12 +217,7 @@ export function CandidateDetailPage() {
               ) : null}
               {cvError ? <p className="field__error">{cvError}</p> : null}
             </>
-          ) : (
-            <p className="hint">
-              El correo de login se muestra al registrar interés en este perfil. No aparece en el
-              listado de candidatos.
-            </p>
-          )}
+          ) : null}
 
           <div className="btn-group" style={{ marginTop: 'var(--space-6)' }}>
             {candidate?.email ? (

@@ -206,9 +206,11 @@ describe('API Perfiles', { concurrency: false }, () => {
         primarySpecialty: 'Desarrollo web',
         availabilityStatus: 'disponible',
         city: 'Ubaté',
+        portfolioUrl: 'https://ejemplo.test/ana',
       },
     })
     assert.equal(patched.status, 200)
+    assert.equal(patched.data.profile.portfolioUrl, 'https://ejemplo.test/ana')
     assert.equal(patched.data.completenessPct, 60)
     assert.equal(patched.data.readyForKyc, false)
     assert.equal(patched.data.flags.hasHeadline, true)

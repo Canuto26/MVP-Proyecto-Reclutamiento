@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
 import { KYC_NONE } from '../../lib/kycLabels.js'
 import { downloadAspirantCv } from '../../lib/profile.js'
+import { PortfolioFrame } from '../../components/profile/PortfolioFrame.jsx'
 import {
   ACADEMIC_LABELS,
   availabilityLabel,
@@ -137,17 +138,26 @@ export function ProfilePreviewPage() {
           )}
 
           <h3>Enlaces</h3>
-          {links.length > 0 ? (
-            <p>
-              {links.map((url) => (
-                <span key={url}>
-                  <a href={url} target="_blank" rel="noreferrer">
-                    {url}
-                  </a>
-                  <br />
-                </span>
-              ))}
-            </p>
+          {links.length > 0 || profile?.portfolioUrl ? (
+            <>
+              <PortfolioFrame
+                url={profile?.portfolioUrl}
+                frameable={Boolean(profile?.portfolioFrameable)}
+                showAddress
+              />
+              {links.length > 0 ? (
+                <p>
+                  {links.map((url) => (
+                    <span key={url}>
+                      <a href={url} target="_blank" rel="noreferrer">
+                        {url}
+                      </a>
+                      <br />
+                    </span>
+                  ))}
+                </p>
+              ) : null}
+            </>
           ) : (
             <p className="muted">Sin enlaces públicos.</p>
           )}
