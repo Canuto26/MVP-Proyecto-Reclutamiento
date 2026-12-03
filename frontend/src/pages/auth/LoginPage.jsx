@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FormBrand, FormPanel } from '../../components/layout/FormPanel.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
@@ -8,6 +8,8 @@ import { homePathForRole, LOGIN_ERROR_GENERIC, loginAccount } from '../../lib/au
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const notice = location.state?.notice || ''
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -46,6 +48,7 @@ export function LoginPage() {
           <FormBrand />
           <h1 className="form-panel__title">Iniciar sesión</h1>
           <p className="form-panel__lead muted">Ingresa con el correo de tu cuenta.</p>
+          {notice ? <p className="hint">{notice}</p> : null}
           <form className="stack" onSubmit={handleSubmit} noValidate>
             <Field label="Correo electrónico" htmlFor="email">
               <Input

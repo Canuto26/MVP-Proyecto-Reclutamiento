@@ -75,3 +75,10 @@ export async function requestPasswordReset(email) {
     body: JSON.stringify({ email }),
   })
 }
+
+export async function resetPassword(email, code, newPassword) {
+  return api('/api/v1/auth/password/reset', {
+    method: 'POST',
+    body: JSON.stringify({ email, code, newPassword }),
+  })
+}

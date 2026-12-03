@@ -6,8 +6,6 @@ import jwt from 'jsonwebtoken'
 import { createApp } from '../src/app.js'
 import { pool } from '../src/db.js'
 import { FORGOT_MESSAGE, REGISTER_MESSAGE } from '../src/auth/auth.service.js'
-import { hashToken } from '../src/auth/jwt.js'
-
 process.env.NODE_ENV = 'test'
 
 const stamp = Date.now()
@@ -295,22 +293,29 @@ test('POST /auth/password/forgot siempre 200 y mensaje neutro', async () => {
   assert.equal(missing.status, 200)
   assert.equal(existing.data.message, FORGOT_MESSAGE)
   assert.equal(missing.data.message, FORGOT_MESSAGE)
+  assert.match(existing.data.resetCode, /^\d{6}$/)
+  assert.equal(missing.data.resetCode, undefined)
 })
 
-test('POST /auth/password/reset token válido → 200; inválido → 400', async () => {
-  const user = await pool.query('SELECT id FROM users WHERE email = $1', [resetEmail])
-  const rawToken = `reset-${stamp}`
-  await pool.query(
-    `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
-     VALUES ($1, $2, NOW() + INTERVAL '1 hour')`,
-    [user.rows[0].id, hashToken(rawToken)],
-  )
+test('POST /auth/password/reset código válido → 200; inválido → 400', async () => {
+  const forgot = await request('/api/v1/auth/password/forgot', {
+    method: 'POST',
+    body: { email: resetEmail },
+  })
+  assert.equal(forgot.status, 200)
+  assert.match(forgot.data.resetCode, /^\d{6}$/)
 
   const ok = await request('/api/v1/auth/password/reset', {
     method: 'POST',
-    body: { token: rawToken, newPassword: 'NuevaClave15' },
+    body: { email: resetEmail, code: forgot.data.resetCode, newPassword: 'NuevaClave15' },
   })
   assert.equal(ok.status, 200)
+
+  const loginOld = await request('/api/v1/auth/login', {
+    method: 'POST',
+    body: { email: resetEmail, password },
+  })
+  assert.equal(loginOld.status, 401)
 
   const loginNew = await request('/api/v1/auth/login', {
     method: 'POST',
@@ -318,12 +323,12 @@ test('POST /auth/password/reset token válido → 200; inválido → 400', async
   })
   assert.equal(loginNew.status, 200)
 
-  const bad = await request('/api/v1/auth/password/reset', {
+  const reused = await request('/api/v1/auth/password/reset', {
     method: 'POST',
-    body: { token: 'token-que-no-existe', newPassword: 'OtraClave15' },
+    body: { email: resetEmail, code: forgot.data.resetCode, newPassword: 'OtraClave15' },
   })
-  assert.equal(bad.status, 400)
-  assert.equal(bad.data.error.code, 'INVALID_RESET_TOKEN')
+  assert.equal(reused.status, 400)
+  assert.equal(reused.data.error.code, 'INVALID_RESET_TOKEN')
 })
 
 test('GET perfil propio 200; rol contrario 403 FORBIDDEN_ROLE; sin Bearer 401', async () => {

@@ -1,8 +1,8 @@
-import { randomBytes, randomInt } from 'node:crypto'
+import { randomInt } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { pool } from '../db.js'
 import { hashToken, signAccessToken, toAuthEnvelope } from './jwt.js'
-import { sendConfirmationCode } from './mail.js'
+import { sendConfirmationCode, sendPasswordResetCode } from './mail.js'
 import { ProfileError } from '../profile/errors.js'
 import { getAspirantProfileSummary } from '../profile/profile.service.js'
 
@@ -329,6 +329,10 @@ export async function logoutUser(token) {
   await pool.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)])
 }
 
+function invalidResetCode() {
+  return new AuthError(400, 'INVALID_RESET_TOKEN', 'El código no es válido o expiró.')
+}
+
 export async function forgotPassword(emailInput) {
   const email = normalizeEmail(emailInput)
   if (!email) return { message: FORGOT_MESSAGE }
@@ -340,39 +344,73 @@ export async function forgotPassword(emailInput) {
   const user = result.rows[0]
   if (!user) return { message: FORGOT_MESSAGE }
 
-  const rawToken = randomBytes(32).toString('hex')
+  const code = String(randomInt(0, 1000000)).padStart(6, '0')
+  await pool.query(
+    `UPDATE password_reset_tokens
+     SET used_at = NOW()
+     WHERE user_id = $1 AND used_at IS NULL`,
+    [user.id],
+  )
   await pool.query(
     `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
-     VALUES ($1, $2, NOW() + INTERVAL '1 hour')`,
-    [user.id, hashToken(rawToken)],
+     VALUES ($1, $2, NOW() + INTERVAL '15 minutes')`,
+    [user.id, hashToken(code)],
   )
 
-  if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
-    console.log(`[auth] token de recuperación (solo local) para ${email}: ${rawToken}`)
+  let sent = false
+  try {
+    sent = await sendPasswordResetCode(email, code)
+  } catch (error) {
+    console.error('[auth] no se pudo enviar el código de recuperación:', error.message)
   }
 
-  return { message: FORGOT_MESSAGE }
+  if (!sent && process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
+    console.log(`[auth] código de recuperación (solo local) para ${email}: ${code}`)
+  }
+
+  const payload = { message: FORGOT_MESSAGE }
+  if (!sent && process.env.NODE_ENV !== 'production') payload.resetCode = code
+  return payload
 }
 
 export async function resetPassword(body) {
-  const token = String(body?.token || '').trim()
+  const email = normalizeEmail(body?.email)
+  const code = String(body?.code || '').trim()
   const newPassword = body?.newPassword
 
-  if (!token || !newPassword || String(newPassword).length < 8) {
-    throw new AuthError(400, 'INVALID_RESET_TOKEN', 'El enlace de recuperación no es válido o expiró.')
+  if (!email || !/^\d{6}$/.test(code) || !newPassword || String(newPassword).length < 8) {
+    throw invalidResetCode()
   }
 
-  const result = await pool.query(
-    `SELECT id, user_id
-     FROM password_reset_tokens
-     WHERE token_hash = $1
-       AND used_at IS NULL
-       AND expires_at > NOW()`,
-    [hashToken(token)],
+  const userResult = await pool.query(
+    `SELECT id FROM users WHERE email = $1 AND is_active = TRUE`,
+    [email],
   )
-  const row = result.rows[0]
-  if (!row) {
-    throw new AuthError(400, 'INVALID_RESET_TOKEN', 'El enlace de recuperación no es válido o expiró.')
+  const user = userResult.rows[0]
+  if (!user) throw invalidResetCode()
+
+  const tokenResult = await pool.query(
+    `SELECT id, token_hash, attempts
+     FROM password_reset_tokens
+     WHERE user_id = $1
+       AND used_at IS NULL
+       AND expires_at > NOW()
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [user.id],
+  )
+  const row = tokenResult.rows[0]
+  if (!row || row.attempts >= CODE_ATTEMPTS) throw invalidResetCode()
+
+  if (row.token_hash !== hashToken(code)) {
+    await pool.query(
+      `UPDATE password_reset_tokens
+       SET attempts = attempts + 1,
+           used_at = CASE WHEN attempts + 1 >= $2 THEN NOW() ELSE used_at END
+       WHERE id = $1`,
+      [row.id, CODE_ATTEMPTS],
+    )
+    throw invalidResetCode()
   }
 
   const passwordHash = await bcrypt.hash(String(newPassword), SALT_ROUNDS)
@@ -381,10 +419,10 @@ export async function resetPassword(body) {
     await client.query('BEGIN')
     await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [
       passwordHash,
-      row.user_id,
+      user.id,
     ])
     await client.query('UPDATE password_reset_tokens SET used_at = NOW() WHERE id = $1', [row.id])
-    await client.query('DELETE FROM sessions WHERE user_id = $1', [row.user_id])
+    await client.query('DELETE FROM sessions WHERE user_id = $1', [user.id])
     await client.query('COMMIT')
   } catch (error) {
     await client.query('ROLLBACK')
