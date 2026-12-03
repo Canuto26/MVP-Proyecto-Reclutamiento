@@ -189,6 +189,15 @@ describe('API Perfiles', { concurrency: false }, () => {
     assert.equal(badUrl.status, 400)
     assert.equal(badUrl.data.error.code, 'VALIDATION_ERROR')
 
+    const numericName = await request('/api/v1/aspirante/perfil', {
+      method: 'PATCH',
+      token: aspToken,
+      body: { fullName: 'Ana 2' },
+    })
+    assert.equal(numericName.status, 400)
+    assert.equal(numericName.data.error.details[0].field, 'fullName')
+    assert.equal(numericName.data.error.details[0].message, 'El nombre de la persona no admite cifras.')
+
     const patched = await request('/api/v1/aspirante/perfil', {
       method: 'PATCH',
       token: aspToken,
@@ -369,12 +378,21 @@ describe('API Perfiles', { concurrency: false }, () => {
     })
     assert.equal(tooLong.status, 400)
 
+    const numericContact = await request('/api/v1/reclutador/perfil', {
+      method: 'PATCH',
+      token: recToken,
+      body: { contactName: 'Luis 2' },
+    })
+    assert.equal(numericContact.status, 400)
+    assert.equal(numericContact.data.error.details[0].field, 'contactName')
+
     const patched = await request('/api/v1/reclutador/perfil', {
       method: 'PATCH',
       token: recToken,
       body: {
         zone: 'Ubaté',
         orgType: 'startup',
+        companyName: 'Demo 2 SAS',
         description: 'Buscamos talento del programa.',
         websiteUrl: 'https://example.com',
       },
@@ -382,6 +400,7 @@ describe('API Perfiles', { concurrency: false }, () => {
     assert.equal(patched.status, 200)
     assert.equal(patched.data.profile.zone, 'Ubaté')
     assert.equal(patched.data.profile.orgType, 'startup')
+    assert.equal(patched.data.profile.companyName, 'Demo 2 SAS')
     assert.equal(patched.data.profile.websiteUrl, 'https://example.com')
   })
 

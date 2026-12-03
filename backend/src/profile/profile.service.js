@@ -14,6 +14,15 @@ function trimOrNull(value) {
   return text === '' ? null : text
 }
 
+const PERSON_NAME = /^[\p{L}]+(?:[ -][\p{L}]+)*$/u
+
+function personNameError(value, emptyMessage) {
+  const name = String(value || '').trim()
+  if (!name) return emptyMessage
+  if (!PERSON_NAME.test(name)) return 'El nombre de la persona no admite cifras.'
+  return null
+}
+
 function optionalHttpUrl(value, field, details) {
   const normalized = trimOrNull(value)
   if (normalized === undefined) return undefined
@@ -167,8 +176,9 @@ export async function patchAspirantProfile(user, body) {
 
   if (body?.fullName !== undefined) {
     const fullName = String(body.fullName || '').trim()
-    if (!fullName) details.push(fieldError('fullName', 'Ingresa tu nombre completo.'))
-    setColumn('full_name', fullName)
+    const nameError = personNameError(fullName, 'Ingresa tu nombre completo.')
+    if (nameError) details.push(fieldError('fullName', nameError))
+    else setColumn('full_name', fullName)
   }
 
   if (body?.academicStatus !== undefined) {
@@ -243,8 +253,9 @@ export async function patchRecruiterProfile(user, body) {
 
   if (body?.contactName !== undefined) {
     const contactName = String(body.contactName || '').trim()
-    if (!contactName) details.push(fieldError('contactName', 'Ingresa el nombre del contacto.'))
-    setColumn('contact_name', contactName)
+    const nameError = personNameError(contactName, 'Ingresa el nombre del contacto.')
+    if (nameError) details.push(fieldError('contactName', nameError))
+    else setColumn('contact_name', contactName)
   }
 
   if (body?.companyName !== undefined) {

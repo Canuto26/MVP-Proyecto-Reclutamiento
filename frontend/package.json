@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test src/lib/authValidation.test.js src/lib/profileLabels.test.js src/lib/kycLabels.test.js",
+    "test": "node --test src/lib/authValidation.test.js src/lib/profileLabels.test.js src/lib/kycLabels.test.js src/lib/registerDraft.test.js",
     "lint": "eslint .",
     "preview": "vite preview"
   },

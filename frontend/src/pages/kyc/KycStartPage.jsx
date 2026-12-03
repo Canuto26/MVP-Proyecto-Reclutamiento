@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
 import { useKyc } from '../../hooks/useKyc.js'
 import { isOpenKyc, KYC_NONE } from '../../lib/kycLabels.js'
+import { rememberPrivacyFrom } from '../../lib/registerDraft.js'
 
 function CheckItem({ label, ready }) {
   return (
@@ -65,7 +66,13 @@ export function KycStartPage() {
 
         <p className="hint">
           Al continuar se consultarán datos públicos o enlaces que declaraste. Consulta el{' '}
-          <Link to="/aviso">aviso de privacidad</Link>.
+          <Link
+            to="/aviso"
+            state={{ from: '/kyc' }}
+            onClick={() => rememberPrivacyFrom('/kyc')}
+          >
+            aviso de privacidad
+          </Link>.
         </p>
 
         <div className="btn-group" style={{ marginTop: 'var(--space-5)' }}>

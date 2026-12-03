@@ -9,6 +9,7 @@ import { SpecialtyOptionGroups } from '../../components/ui/SpecialtyOptionGroups
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
 import { kycCtaLabel, kycEntryPath, KYC_NONE } from '../../lib/kycLabels.js'
 import { fieldErrorsFromApi, downloadAspirantCv, patchAspirantProfile, uploadAspirantCv } from '../../lib/profile.js'
+import { validatePersonName } from '../../lib/auth.js'
 import { AVAILABILITY_OPTIONS, WORK_MODALITY_OPTIONS } from '../../lib/profileLabels.js'
 
 function CheckItem({ label, ready }) {
@@ -64,8 +65,9 @@ export function ProfileEditorPage() {
 
   async function handleSave(event) {
     event.preventDefault()
-    if (!form.fullName.trim()) {
-      setErrors({ fullName: 'Ingresa tu nombre completo.' })
+    const nameError = validatePersonName(form.fullName, 'Ingresa tu nombre completo.')
+    if (nameError) {
+      setErrors({ fullName: nameError })
       return
     }
     setSaving(true)

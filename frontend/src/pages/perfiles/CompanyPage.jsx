@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input, Select, Textarea } from '../../components/ui/Input.jsx'
 import { fieldErrorsFromApi, getRecruiterProfile, patchRecruiterProfile } from '../../lib/profile.js'
+import { validatePersonName } from '../../lib/auth.js'
 import { ORG_TYPE_OPTIONS } from '../../lib/profileLabels.js'
 
 const EMPTY = {
@@ -60,7 +61,8 @@ export function CompanyPage() {
   async function handleSave(event) {
     event.preventDefault()
     const nextErrors = {}
-    if (!form.contactName.trim()) nextErrors.contactName = 'Ingresa el nombre del contacto.'
+    const nameError = validatePersonName(form.contactName, 'Ingresa el nombre del contacto.')
+    if (nameError) nextErrors.contactName = nameError
     if (!form.companyName.trim()) nextErrors.companyName = 'Ingresa el nombre de la empresa.'
     if (form.description.length > 280) {
       nextErrors.description = 'La descripción no puede superar 280 caracteres.'

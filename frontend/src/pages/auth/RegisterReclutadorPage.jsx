@@ -7,6 +7,7 @@ import { Field } from '../../components/ui/Field.jsx'
 import { Input } from '../../components/ui/Input.jsx'
 import { registerAccount, validateConsent, validatePasswords, validatePersonName } from '../../lib/auth.js'
 import { CheckEmailNotice } from './CheckEmailNotice.jsx'
+import { clearRegisterDraft, readRegisterDraft, saveRegisterDraft } from '../../lib/registerDraft.js'
 
 const INITIAL = {
   contactName: '',
@@ -19,7 +20,10 @@ const INITIAL = {
 }
 
 export function RegisterReclutadorPage() {
-  const [form, setForm] = useState(INITIAL)
+  const [form, setForm] = useState(() => {
+    const draft = readRegisterDraft('/registro/reclutador')
+    return draft ? { ...INITIAL, ...draft } : INITIAL
+  })
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [pendingConfirmation, setPendingConfirmation] = useState(null)
@@ -63,6 +67,7 @@ export function RegisterReclutadorPage() {
         email: form.email.trim(),
         confirmationCode: created.confirmationCode || '',
       })
+      clearRegisterDraft()
     } catch (error) {
       const nameDetail = error.details?.find((detail) => detail.field === 'reclutador.contactName')
       if (error.code === 'EMAIL_EXISTS') {
@@ -170,8 +175,15 @@ export function RegisterReclutadorPage() {
               checked={form.consent}
               onChange={(event) => update('consent', event.target.checked)}
             >
-              He leído y acepto el <Link to="/aviso">aviso de privacidad</Link> y el tratamiento de
-              datos del piloto.
+              He leído y acepto el{' '}
+              <Link
+                to="/aviso"
+                state={{ from: '/registro/reclutador' }}
+                onClick={() => saveRegisterDraft('/registro/reclutador', form)}
+              >
+                aviso de privacidad
+              </Link>{' '}
+              y el tratamiento de datos del piloto.
             </Checkbox>
             {errors.consent ? <p className="field__error">{errors.consent}</p> : null}
             <Button type="submit" variant="primary" block disabled={submitting}>

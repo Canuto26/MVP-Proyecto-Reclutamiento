@@ -1,8 +1,12 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { FormBrand, FormPanel } from '../../components/layout/FormPanel.jsx'
 import { Button } from '../../components/ui/Button.jsx'
+import { privacyReturnPath } from '../../lib/registerDraft.js'
 
 export function PrivacyNoticePage() {
+  const location = useLocation()
+  const backTo = privacyReturnPath(location.state?.from)
+  const backLabel = backTo === '/kyc' ? 'Volver a la verificación' : 'Volver al registro'
   return (
     <main className="page page--center">
       <div className="animate-in">
@@ -30,8 +34,8 @@ export function PrivacyNoticePage() {
             Universidad de Cundinamarca, seccional Ubaté.
           </p>
           <div className="btn-group">
-            <Button variant="secondary" to="/registro/aspirante">
-              Volver al registro
+            <Button variant="secondary" to={backTo}>
+              {backLabel}
             </Button>
             <Link className="hint" to="/">
               Inicio

@@ -13,6 +13,7 @@ import {
   validatePersonName,
 } from '../../lib/auth.js'
 import { CheckEmailNotice } from './CheckEmailNotice.jsx'
+import { clearRegisterDraft, readRegisterDraft, saveRegisterDraft } from '../../lib/registerDraft.js'
 
 const INITIAL = {
   fullName: '',
@@ -25,7 +26,10 @@ const INITIAL = {
 }
 
 export function RegisterAspirantePage() {
-  const [form, setForm] = useState(INITIAL)
+  const [form, setForm] = useState(() => {
+    const draft = readRegisterDraft('/registro/aspirante')
+    return draft ? { ...INITIAL, ...draft, program: PROGRAMA_FIJO } : INITIAL
+  })
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [pendingConfirmation, setPendingConfirmation] = useState(null)
@@ -69,6 +73,7 @@ export function RegisterAspirantePage() {
         email: form.email.trim(),
         confirmationCode: created.confirmationCode || '',
       })
+      clearRegisterDraft()
     } catch (error) {
       const nameDetail = error.details?.find((detail) => detail.field === 'aspirante.fullName')
       if (error.code === 'EMAIL_EXISTS') {
@@ -173,7 +178,15 @@ export function RegisterAspirantePage() {
               checked={form.consent}
               onChange={(event) => update('consent', event.target.checked)}
             >
-              He leído y acepto el <Link to="/aviso">aviso de privacidad</Link> y el tratamiento de
+              He leído y acepto el{' '}
+              <Link
+                to="/aviso"
+                state={{ from: '/registro/aspirante' }}
+                onClick={() => saveRegisterDraft('/registro/aspirante', form)}
+              >
+                aviso de privacidad
+              </Link>{' '}
+              y el tratamiento de
               datos del piloto. El correo de cuenta podrá mostrarse a un reclutador solo si registra
               interés; no se lista en el explorador de candidatos.
             </Checkbox>
