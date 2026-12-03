@@ -14,6 +14,15 @@ import {
   levelLabel,
 } from '../../lib/profileLabels.js'
 
+const COMPATIBILITY_LABELS = [
+  ['specialty', 'Especialidad', 30],
+  ['competencies', 'Competencias', 25],
+  ['modality', 'Modalidad', 15],
+  ['availability', 'Disponibilidad', 10],
+  ['verification', 'Verificación', 15],
+  ['completeness', 'Completitud', 5],
+]
+
 export function CandidateDetailPage() {
   const { profileId } = useParams()
   const [candidate, setCandidate] = useState(null)
@@ -104,6 +113,22 @@ export function CandidateDetailPage() {
           </div>
 
           {verifiedLine ? <p className="hint">{verifiedLine}</p> : null}
+
+          <h3>Índice de compatibilidad</h3>
+          <p style={{ marginTop: 0 }}>
+            <strong>{candidate?.compatibility?.score ?? 0}/100</strong>
+          </p>
+          <ul className="checklist">
+            {COMPATIBILITY_LABELS.map(([key, label, max]) => (
+              <li key={key}>
+                <span>{label}</span>
+                <span>
+                  {candidate?.compatibility?.parts?.[key] ?? 0}/{max}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="hint">Apoya la preselección con los datos del perfil.</p>
 
           <h3>Competencias</h3>
           {candidate?.competencies?.length > 0 ? (

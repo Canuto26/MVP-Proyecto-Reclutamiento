@@ -1,10 +1,146 @@
-export const SPECIALTIES = [
-  'Desarrollo web',
-  'Datos',
-  'Redes',
-  'Soporte',
-  'Ciberseguridad',
+export const SPECIALTY_GROUPS = [
+  {
+    title: 'Desarrollo de Software',
+    items: [
+      'Programación de aplicaciones web',
+      'Desarrollo móvil (Android, iOS)',
+      'Desarrollo de escritorio',
+      'Ingeniería de software',
+      'Arquitectura de software',
+      'DevOps',
+    ],
+  },
+  {
+    title: 'Bases de Datos',
+    items: [
+      'Administración de bases de datos (DBA)',
+      'Diseño de bases de datos',
+      'Big Data',
+      'Data Warehousing',
+      'Bases de datos distribuidas',
+    ],
+  },
+  {
+    title: 'Ciencia de Datos e Inteligencia Artificial',
+    items: [
+      'Ciencia de datos',
+      'Machine Learning',
+      'Inteligencia Artificial',
+      'Deep Learning',
+      'Procesamiento de lenguaje natural (NLP)',
+      'Visión por computador',
+    ],
+  },
+  {
+    title: 'Redes y Telecomunicaciones',
+    items: [
+      'Diseño de redes',
+      'Administración de redes',
+      'Redes inalámbricas',
+      'Telecomunicaciones',
+      'Redes definidas por software (SDN)',
+    ],
+  },
+  {
+    title: 'Ciberseguridad',
+    items: [
+      'Seguridad informática',
+      'Hacking ético (Ethical Hacking)',
+      'Seguridad de redes',
+      'Análisis forense digital',
+      'Gestión de riesgos tecnológicos',
+      'Ciberinteligencia',
+    ],
+  },
+  {
+    title: 'Computación en la Nube (Cloud Computing)',
+    items: [
+      'Arquitectura Cloud',
+      'Administración de servicios en AWS',
+      'Microsoft Azure',
+      'Google Cloud Platform',
+      'Cloud Security',
+    ],
+  },
+  {
+    title: 'Infraestructura y Sistemas',
+    items: [
+      'Administración de servidores',
+      'Sistemas operativos',
+      'Virtualización',
+      'Contenedores (Docker, Kubernetes)',
+      'Centros de datos (Data Centers)',
+    ],
+  },
+  {
+    title: 'Ingeniería de Datos',
+    items: ['Data Engineering', 'Integración de datos', 'ETL/ELT', 'Plataformas analíticas'],
+  },
+  {
+    title: 'Sistemas Empresariales',
+    items: [
+      'ERP (SAP, Oracle, Dynamics)',
+      'CRM',
+      'Business Intelligence (BI)',
+      'Transformación digital',
+    ],
+  },
+  {
+    title: 'Gestión de TI',
+    items: [
+      'Gestión de proyectos tecnológicos',
+      'Gobierno de TI',
+      'Auditoría de sistemas',
+      'ITIL',
+      'Gestión de servicios tecnológicos',
+    ],
+  },
+  {
+    title: 'Sistemas Embebidos e IoT',
+    items: [
+      'Internet de las Cosas (IoT)',
+      'Sistemas embebidos',
+      'Automatización industrial',
+      'Robótica',
+    ],
+  },
+  {
+    title: 'Videojuegos y Realidad Virtual',
+    items: [
+      'Desarrollo de videojuegos',
+      'Realidad Virtual (VR)',
+      'Realidad Aumentada (AR)',
+      'Simulación interactiva',
+    ],
+  },
+  {
+    title: 'Blockchain',
+    items: [
+      'Desarrollo de contratos inteligentes',
+      'Criptografía aplicada',
+      'Soluciones blockchain empresariales',
+    ],
+  },
+  {
+    title: 'Investigación y Computación Avanzada',
+    items: [
+      'Computación de alto rendimiento (HPC)',
+      'Computación cuántica',
+      'Investigación en algoritmos',
+    ],
+  },
+  {
+    title: 'UX, Producto Digital y Experiencia de Usuario',
+    items: [
+      'Diseño UX/UI',
+      'Producto digital',
+      'Investigación de usuarios',
+      'Arquitectura de información',
+    ],
+  },
 ]
+
+export const SPECIALTIES = SPECIALTY_GROUPS.flatMap((group) => group.items)
 
 export function specialtyOptions(current) {
   if (current && !SPECIALTIES.includes(current)) {

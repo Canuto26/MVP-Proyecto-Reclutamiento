@@ -314,6 +314,7 @@ describe('API listado candidatos', { concurrency: false }, () => {
     assert.equal(ana.kycSource, 'github')
     assert.deepEqual(ana.skills, ['React', 'Node.js'])
     assert.equal(ana.email, undefined)
+    assert.equal(ana.compatibility.score, 100)
     assert.equal(ana.resultPayload, undefined)
     assert.equal(ana.userId, undefined)
 
@@ -323,20 +324,31 @@ describe('API listado candidatos', { concurrency: false }, () => {
     assert.deepEqual(diego.skills, [])
   })
 
-  test('orden: verificado disponible → verificado abierto → pendiente → resto', async () => {
+  test('orden: índice de compatibilidad de mayor a menor', async () => {
     const result = await request('/api/v1/reclutador/candidatos?page=1&limit=50', {
       token: recToken,
     })
     assert.equal(result.status, 200)
     const items = result.data.items
+    for (let i = 1; i < items.length; i += 1) {
+      assert.ok(
+        items[i - 1].compatibility.score >= items[i].compatibility.score,
+        `${items[i - 1].fullName} (${items[i - 1].compatibility.score}) debería ir antes que ${items[i].fullName} (${items[i].compatibility.score})`,
+      )
+    }
     const anaPos = indexOfId(items, anaId)
     const brunoPos = indexOfId(items, brunoId)
-    const carlaPos = indexOfId(items, carlaId)
+    const elenaPos = indexOfId(items, elenaId)
+    const franPos = indexOfId(items, franId)
     const diegoPos = indexOfId(items, diegoId)
-    assert.ok(anaPos >= 0 && brunoPos >= 0 && carlaPos >= 0 && diegoPos >= 0)
-    assert.ok(anaPos < brunoPos, 'verificado+disponible antes que verificado+abierto')
-    assert.ok(brunoPos < carlaPos, 'verificado+abierto antes que pendiente')
-    assert.ok(carlaPos < diegoPos, 'pendiente antes que no_solicitado')
+    const giselaPos = indexOfId(items, giselaId)
+    assert.ok(anaPos >= 0 && brunoPos >= 0 && elenaPos >= 0 && diegoPos >= 0)
+    assert.equal(items[anaPos].compatibility.score, 100)
+    assert.equal(items[brunoPos].compatibility.score, 100)
+    assert.ok(anaPos < brunoPos, 'empate en 100: el nombre ordena')
+    assert.ok(elenaPos < diegoPos, '59 antes que 43')
+    assert.ok(franPos < diegoPos, '44 antes que 43')
+    assert.ok(diegoPos < giselaPos, 'empate en 43: el nombre ordena')
   })
 
   test('paginación page/limit; query inválida → 400', async () => {
@@ -355,6 +367,9 @@ describe('API listado candidatos', { concurrency: false }, () => {
     assert.equal(page2.status, 200)
     assert.equal(page2.data.items.length, 1)
     assert.notEqual(page2.data.items[0].id, page1.data.items[0].id)
+    assert.ok(
+      page1.data.items[0].compatibility.score >= page2.data.items[0].compatibility.score,
+    )
     assert.equal(page2.data.total, page1.data.total)
 
     const defaults = await request('/api/v1/reclutador/candidatos', { token: recToken })
@@ -515,6 +530,15 @@ describe('API listado candidatos', { concurrency: false }, () => {
     assert.ok(ficha.data.competencies.some((item) => item.name === 'React'))
     assert.ok(ficha.data.experiences.length >= 1)
     assert.equal(ficha.data.email, undefined)
+    assert.equal(ficha.data.compatibility.score, 100)
+    assert.deepEqual(ficha.data.compatibility.parts, {
+      specialty: 30,
+      competencies: 25,
+      modality: 15,
+      availability: 10,
+      verification: 15,
+      completeness: 5,
+    })
     assert.equal(ficha.data.resultPayload, undefined)
 
     const missing = await request(`/api/v1/reclutador/candidatos/${missingUuid}`, {

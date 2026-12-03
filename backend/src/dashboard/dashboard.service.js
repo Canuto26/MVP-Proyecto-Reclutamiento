@@ -4,6 +4,8 @@ import { listChildren } from '../profile/children.service.js'
 import { ProfileError, fieldError, requireJsonObject } from '../profile/errors.js'
 import { PROFILE_KYC_NONE } from '../kyc/kycStatus.js'
 import { likeContains, parseListQuery } from './dashboard.query.js'
+import { compatibilityIndex } from './compatibility.js'
+import { computeCompleteness } from '../profile/completeness.js'
 
 export { ProfileError }
 export {
@@ -28,7 +30,28 @@ function mapCandidate(row) {
     kycSource: row.kyc_source ?? null,
     skills: Array.isArray(row.skills) ? row.skills : [],
     workModality: row.work_modality,
+    compatibility: compatibilityFromRow(row),
   }
+}
+
+function compatibilityFromRow(row) {
+  const skills = Array.isArray(row.skills) ? row.skills : []
+  const completeness = computeCompleteness({
+    headline: row.headline,
+    primarySpecialty: row.primary_specialty,
+    availabilityStatus: row.availability_status,
+    competencyCount: skills.length,
+    experienceCount: row.exp_count,
+    certificationCount: row.cert_count,
+  })
+  return compatibilityIndex({
+    primarySpecialty: row.primary_specialty,
+    competencyCount: skills.length,
+    workModality: row.work_modality,
+    availabilityStatus: row.availability_status,
+    kycStatus: row.kyc_status,
+    completenessPct: completeness.completenessPct,
+  })
 }
 
 const FROM_SQL = `
@@ -36,6 +59,7 @@ const FROM_SQL = `
   LEFT JOIN latest_kyc k ON k.aspirant_profile_id = p.id
   LEFT JOIN skills s ON s.aspirant_profile_id = p.id
   LEFT JOIN experience_stats e ON e.aspirant_profile_id = p.id
+  LEFT JOIN cert_stats cert ON cert.aspirant_profile_id = p.id
 `
 
 const WITH_SQL = `
@@ -69,6 +93,11 @@ const WITH_SQL = `
         0
       )::numeric / 365.25 AS years
     FROM work_experiences
+    GROUP BY aspirant_profile_id
+  ),
+  cert_stats AS (
+    SELECT aspirant_profile_id, COUNT(*)::int AS cert_count
+    FROM certifications
     GROUP BY aspirant_profile_id
   )
 `
@@ -152,18 +181,28 @@ export async function listCandidates(query) {
        p.primary_specialty,
        p.availability_status,
        p.work_modality,
+       COALESCE(e.exp_count, 0) AS exp_count,
+       COALESCE(cert.cert_count, 0) AS cert_count,
        COALESCE(k.status, ${noneSql}) AS kyc_status,
        k.source AS kyc_source,
        COALESCE(s.skills, ARRAY[]::varchar[]) AS skills
      ${FROM_SQL}
      ${whereSql}
      ORDER BY
-       CASE
-         WHEN COALESCE(k.status, ${noneSql}) = 'verificado' AND p.availability_status = 'disponible' THEN 1
-         WHEN COALESCE(k.status, ${noneSql}) = 'verificado' AND p.availability_status = 'abierto' THEN 2
-         WHEN COALESCE(k.status, ${noneSql}) IN ('pendiente', 'en_revision_interna') THEN 3
-         ELSE 4
-       END,
+       (
+         CASE WHEN btrim(COALESCE(p.primary_specialty, '')) <> '' THEN 30 ELSE 0 END
+         + CASE WHEN COALESCE(cardinality(s.skills), 0) >= 1 THEN 25 ELSE 0 END
+         + CASE WHEN p.work_modality IN ('remoto', 'hibrido', 'presencial') THEN 15 ELSE 0 END
+         + CASE WHEN p.availability_status IN ('disponible', 'abierto', 'no_disponible') THEN 10 ELSE 0 END
+         + CASE WHEN COALESCE(k.status, ${noneSql}) = 'verificado' THEN 15 ELSE 0 END
+         + (
+           CASE WHEN btrim(COALESCE(p.headline, '')) <> '' THEN 1 ELSE 0 END
+           + CASE WHEN btrim(COALESCE(p.primary_specialty, '')) <> '' THEN 1 ELSE 0 END
+           + CASE WHEN p.availability_status IS NOT NULL THEN 1 ELSE 0 END
+           + CASE WHEN COALESCE(cardinality(s.skills), 0) >= 1 THEN 1 ELSE 0 END
+           + CASE WHEN COALESCE(e.exp_count, 0) >= 1 OR COALESCE(cert.cert_count, 0) >= 1 THEN 1 ELSE 0 END
+         )
+       ) DESC,
        p.full_name ASC,
        p.id ASC
      LIMIT ${limitParam} OFFSET ${offsetParam}`,
@@ -245,6 +284,21 @@ export async function getCandidate(user, profileId) {
     competencies: children.competencies,
     experiences: children.experiences,
     certifications: children.certifications,
+    compatibility: compatibilityIndex({
+      primarySpecialty: row.primary_specialty,
+      competencyCount: children.competencies.length,
+      workModality: row.work_modality,
+      availabilityStatus: row.availability_status,
+      kycStatus: kycStatusFromLatest(latest),
+      completenessPct: computeCompleteness({
+        headline: row.headline,
+        primarySpecialty: row.primary_specialty,
+        availabilityStatus: row.availability_status,
+        competencyCount: children.competencies.length,
+        experienceCount: children.experiences.length,
+        certificationCount: children.certifications.length,
+      }).completenessPct,
+    }),
   }
   if (email) {
     payload.email = email

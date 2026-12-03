@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { KycBadge } from '../../components/kyc/KycBadge.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
 import { KYC_NONE } from '../../lib/kycLabels.js'
+import { downloadAspirantCv } from '../../lib/profile.js'
 import {
   ACADEMIC_LABELS,
   availabilityLabel,
@@ -13,6 +15,7 @@ import {
 
 export function ProfilePreviewPage() {
   const { data, loading, error } = useAspirantProfile()
+  const [cvError, setCvError] = useState('')
   const profile = data?.profile
   const competencies = data?.competencies || []
   const experiences = data?.experiences || []
@@ -29,7 +32,10 @@ export function ProfilePreviewPage() {
     >
       <ProfileLoadState loading={loading} error={error}>
         <p className="screen-tag">P6 · Vista previa</p>
-        <p className="muted">Así te verá un reclutador (lectura).</p>
+        <p className="muted">
+          Tu perfil. El correo y la hoja de vida se ven aquí porque eres el dueño. El reclutador
+          los ve después de registrar interés.
+        </p>
 
         <article className="preview-sheet">
           <div className="preview-sheet__header">
@@ -100,6 +106,34 @@ export function ProfilePreviewPage() {
             </div>
           ) : (
             <p className="muted">Sin certificaciones aún.</p>
+          )}
+
+          <h3>Correo</h3>
+          {data?.user?.email ? (
+            <p>
+              <a href={`mailto:${data.user.email}`}>{data.user.email}</a>
+            </p>
+          ) : (
+            <p className="muted">Sin correo en la sesión.</p>
+          )}
+
+          <h3>Hoja de vida</h3>
+          {profile?.cv ? (
+            <>
+              <p className="hint" style={{ marginTop: 0 }}>
+                {profile.cv.fileName}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => downloadAspirantCv().catch((err) => setCvError(err.message))}
+              >
+                Descargar PDF
+              </Button>
+              {cvError ? <p className="field__error">{cvError}</p> : null}
+            </>
+          ) : (
+            <p className="muted">Todavía no hay un PDF.</p>
           )}
 
           <h3>Enlaces</h3>

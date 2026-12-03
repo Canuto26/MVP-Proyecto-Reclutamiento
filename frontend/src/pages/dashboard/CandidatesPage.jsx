@@ -6,15 +6,17 @@ import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Select } from '../../components/ui/Input.jsx'
+import { SpecialtyOptionGroups } from '../../components/ui/SpecialtyOptionGroups.jsx'
 import { listCandidates } from '../../lib/dashboard.js'
 import { logoutAccount } from '../../lib/auth.js'
 import { recruiterKycHint } from '../../lib/kycLabels.js'
 import {
   AVAILABILITY_OPTIONS,
-  SPECIALTIES,
   WORK_MODALITY_OPTIONS,
   availabilityLabel,
 } from '../../lib/profileLabels.js'
+
+const PAGE_SIZE = 10
 
 const EMPTY_FILTERS = {
   specialty: '',
@@ -44,14 +46,14 @@ export function CandidatesPage() {
   const [draft, setDraft] = useState(EMPTY_FILTERS)
   const [applied, setApplied] = useState(EMPTY_FILTERS)
   const [page, setPage] = useState(1)
-  const [payload, setPayload] = useState({ items: [], total: 0, page: 1, limit: 20 })
+  const [payload, setPayload] = useState({ items: [], total: 0, page: 1, limit: PAGE_SIZE })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    listCandidates({ ...applied, page, limit: 20 })
+    listCandidates({ ...applied, page, limit: PAGE_SIZE })
       .then((data) => {
         if (cancelled) return
         setPayload(data)
@@ -83,7 +85,7 @@ export function CandidatesPage() {
     setApplied({ ...draft })
   }
 
-  const totalPages = Math.max(1, Math.ceil((payload.total || 0) / (payload.limit || 20)))
+  const totalPages = Math.max(1, Math.ceil((payload.total || 0) / (payload.limit || PAGE_SIZE)))
   const items = payload.items || []
 
   return (
@@ -107,7 +109,7 @@ export function CandidatesPage() {
             <p className="screen-tag">D1 · Dashboard</p>
             <h1 style={{ marginBottom: '0.25rem' }}>Candidatos</h1>
             <p className="dashboard-layout__count">
-              {payload.total} resultado{payload.total === 1 ? '' : 's'} · orden: verificados primero
+              {payload.total} resultado{payload.total === 1 ? '' : 's'} · índice de mayor a menor
             </p>
           </div>
           <div className="btn-group">
@@ -130,11 +132,7 @@ export function CandidatesPage() {
                 onChange={(event) => updateDraft('specialty', event.target.value)}
               >
                 <option value="">Todas</option>
-                {SPECIALTIES.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
+                <SpecialtyOptionGroups current={draft.specialty} />
               </Select>
             </Field>
             <Field label="Experiencia" htmlFor="exp">
@@ -232,6 +230,7 @@ export function CandidatesPage() {
                     </p>
                   </div>
                   <KycBadge status={item.kycStatus} />
+                  <span className="hint">Índice {item.compatibility?.score ?? 0}/100</span>
                 </div>
                 {item.skills?.length > 0 ? (
                   <div className="chip-row">

@@ -4,6 +4,7 @@ import { Shell } from '../../components/layout/Shell.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input, Select, Textarea } from '../../components/ui/Input.jsx'
+import { SpecialtyOptionGroups } from '../../components/ui/SpecialtyOptionGroups.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
 import {
   createCompetency,
@@ -14,7 +15,6 @@ import {
   AVAILABILITY_OPTIONS,
   COMPETENCY_CATALOG,
   LEVEL_OPTIONS,
-  specialtyOptions,
   levelLabel,
 } from '../../lib/profileLabels.js'
 
@@ -226,11 +226,7 @@ export function OnboardingPage() {
                   onChange={(event) => update('primarySpecialty', event.target.value)}
                 >
                   <option value="">Selecciona</option>
-                  {specialtyOptions(form.primarySpecialty).map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
+                  <SpecialtyOptionGroups current={form.primarySpecialty} />
                 </Select>
               </Field>
 

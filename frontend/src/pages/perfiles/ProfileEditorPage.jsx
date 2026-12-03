@@ -5,10 +5,11 @@ import { KycBadge } from '../../components/kyc/KycBadge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input, Select, Textarea } from '../../components/ui/Input.jsx'
+import { SpecialtyOptionGroups } from '../../components/ui/SpecialtyOptionGroups.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
 import { kycCtaLabel, kycEntryPath, KYC_NONE } from '../../lib/kycLabels.js'
 import { fieldErrorsFromApi, downloadAspirantCv, patchAspirantProfile, uploadAspirantCv } from '../../lib/profile.js'
-import { AVAILABILITY_OPTIONS, specialtyOptions } from '../../lib/profileLabels.js'
+import { AVAILABILITY_OPTIONS, WORK_MODALITY_OPTIONS } from '../../lib/profileLabels.js'
 
 function CheckItem({ label, ready }) {
   return (
@@ -31,6 +32,7 @@ export function ProfileEditorPage() {
     headline: '',
     primarySpecialty: '',
     availabilityStatus: '',
+    workModality: '',
     linkedinUrl: '',
     githubUrl: '',
   })
@@ -49,6 +51,7 @@ export function ProfileEditorPage() {
       headline: data.profile.headline || '',
       primarySpecialty: data.profile.primarySpecialty || '',
       availabilityStatus: data.profile.availabilityStatus || '',
+      workModality: data.profile.workModality || '',
       linkedinUrl: data.profile.linkedinUrl || '',
       githubUrl: data.profile.githubUrl || '',
     })
@@ -72,6 +75,7 @@ export function ProfileEditorPage() {
         headline: form.headline.trim() || null,
         primarySpecialty: form.primarySpecialty || null,
         availabilityStatus: form.availabilityStatus || null,
+        workModality: form.workModality || null,
         linkedinUrl: form.linkedinUrl.trim() || null,
         githubUrl: form.githubUrl.trim() || null,
       })
@@ -190,11 +194,7 @@ export function ProfileEditorPage() {
                 onChange={(event) => update('primarySpecialty', event.target.value)}
               >
                 <option value="">Selecciona</option>
-                {specialtyOptions(form.primarySpecialty).map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
+                <SpecialtyOptionGroups current={form.primarySpecialty} />
               </Select>
             </Field>
             <Field label="Disponibilidad" htmlFor="disp">
@@ -205,6 +205,20 @@ export function ProfileEditorPage() {
               >
                 <option value="">Selecciona</option>
                 {AVAILABILITY_OPTIONS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Modalidad" htmlFor="mod">
+              <Select
+                id="mod"
+                value={form.workModality}
+                onChange={(event) => update('workModality', event.target.value)}
+              >
+                <option value="">Selecciona</option>
+                {WORK_MODALITY_OPTIONS.map((item) => (
                   <option key={item.value} value={item.value}>
                     {item.label}
                   </option>
