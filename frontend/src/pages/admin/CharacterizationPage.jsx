@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
@@ -26,23 +27,36 @@ function totalOf(items) {
   return items.reduce((sum, item) => sum + (Number(item.count) || 0), 0)
 }
 
-function SectionTitle({ title, total }) {
+function SectionTitle({ title, total, onHelp, helpOpen = false }) {
   return (
     <div className="char-section__head">
-      <h2>{title}</h2>
+      <div className="char-section__title">
+        <h2>{title}</h2>
+        {onHelp ? (
+          <button
+            type="button"
+            className="char-help"
+            aria-expanded={helpOpen}
+            aria-label={`Ayuda: ${title}`}
+            onClick={onHelp}
+          >
+            ?
+          </button>
+        ) : null}
+      </div>
       <p className="char-section__total">{total}</p>
     </div>
   )
 }
 
-function BarChart({ items }) {
+function BarChart({ items, onItem }) {
   const max = Math.max(1, ...items.map((item) => Number(item.count) || 0))
   return (
     <ul className="char-bars">
       {items.map((item) => {
         const count = Number(item.count) || 0
-        return (
-          <li key={item.label}>
+        const body = (
+          <>
             <div className="char-bars__meta">
               <span>{item.label}</span>
               <strong>{count}</strong>
@@ -50,6 +64,17 @@ function BarChart({ items }) {
             <div className="char-bars__track">
               <div className="char-bars__fill" style={{ width: `${(count / max) * 100}%` }} />
             </div>
+          </>
+        )
+        return (
+          <li key={item.key || item.label}>
+            {onItem ? (
+              <button type="button" className="char-bars__button" onClick={() => onItem(item)}>
+                {body}
+              </button>
+            ) : (
+              body
+            )}
           </li>
         )
       })}
@@ -64,10 +89,130 @@ function namedBars(items, missingLabel, missingCount) {
   ]
 }
 
+function GroupModal({ status, detail, error, onClose }) {
+  const matches = detail?.academicStatus === status
+  const aspirants = matches ? detail.aspirants : null
+  const title = ACADEMIC_LABELS[status] || status
+
+  return createPortal(
+    <div
+      className="modal-layer"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="modal modal--wide" role="dialog" aria-modal="true" aria-labelledby="char-group-title">
+        <p className="screen-tag">Caracterización</p>
+        <h2 id="char-group-title" className="modal__title">{title}</h2>
+        <p className="modal__lead muted">Conteos de este grupo dentro del programa.</p>
+        {error ? <p className="field__error">{error}</p> : null}
+        {!aspirants && !error ? <p className="muted">Cargando la caracterización.</p> : null}
+        {aspirants ? (
+          <>
+            <SectionTitle title={title} total={aspirants.total} />
+            <section className="char-section">
+              <SectionTitle title="Disponibilidad" total={totalOf(aspirants.availability)} />
+              <BarChart
+                items={aspirants.availability.map((item) => ({
+                  label: plainLabel(item.key, availabilityLabel),
+                  count: item.count,
+                }))}
+              />
+            </section>
+            <section className="char-section">
+              <SectionTitle title="Modalidad" total={totalOf(aspirants.modality)} />
+              <BarChart
+                items={aspirants.modality.map((item) => ({
+                  label: plainLabel(item.key, modalityLabel),
+                  count: item.count,
+                }))}
+              />
+            </section>
+            <section className="char-section">
+              <SectionTitle
+                title="Especialidad"
+                total={aspirants.specialtyMissing + totalOf(aspirants.specialties)}
+              />
+              {aspirants.total === 0 ? (
+                <p className="muted">Ningún perfil tiene especialidad registrada.</p>
+              ) : (
+                <BarChart items={namedBars(aspirants.specialties, 'Sin especialidad', aspirants.specialtyMissing)} />
+              )}
+            </section>
+            <section className="char-section">
+              <SectionTitle title="Completitud de perfil" total={totalOf(aspirants.completeness)} />
+              <BarChart
+                items={aspirants.completeness.map((item) => ({
+                  label: `${item.pct} %`,
+                  count: item.count,
+                }))}
+              />
+            </section>
+            <section className="char-section">
+              <SectionTitle title="Verificación" total={totalOf(aspirants.kyc)} />
+              <BarChart
+                items={aspirants.kyc.map((item) => ({
+                  label: kycBadgeLabel(item.key),
+                  count: item.count,
+                }))}
+              />
+            </section>
+            <section className="char-section">
+              <SectionTitle
+                title="Enlaces y hoja de vida"
+                total={
+                  aspirants.published.linkedin
+                  + aspirants.published.github
+                  + aspirants.published.portfolio
+                  + aspirants.published.cv
+                }
+              />
+              <BarChart
+                items={[
+                  { label: 'LinkedIn', count: aspirants.published.linkedin },
+                  { label: 'GitHub', count: aspirants.published.github },
+                  { label: 'Portafolio', count: aspirants.published.portfolio },
+                  { label: 'Hoja de vida', count: aspirants.published.cv },
+                ]}
+              />
+            </section>
+            <section className="char-section">
+              <SectionTitle title="Competencias" total={totalOf(aspirants.competencies)} />
+              {aspirants.competencies.length === 0 ? (
+                <p className="muted">Ningún perfil tiene competencias registradas.</p>
+              ) : (
+                <BarChart
+                  items={aspirants.competencies.map((item) => ({
+                    label: item.name,
+                    count: item.count,
+                  }))}
+                />
+              )}
+            </section>
+            <section className="char-section">
+              <SectionTitle title="Intereses" total={detail.interests.total} />
+            </section>
+          </>
+        ) : null}
+        <div className="modal__actions">
+          <Button variant="secondary" onClick={onClose}>
+            Cerrar
+          </Button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 export function CharacterizationPage() {
   const navigate = useNavigate()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
+  const [detailStatus, setDetailStatus] = useState('')
+  const [detail, setDetail] = useState(null)
+  const [detailError, setDetailError] = useState('')
+  const [academicHint, setAcademicHint] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -82,6 +227,28 @@ export function CharacterizationPage() {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    if (!detailStatus) return undefined
+    let cancelled = false
+    setDetail(null)
+    setDetailError('')
+    fetchCharacterization(detailStatus)
+      .then((payload) => {
+        if (!cancelled) setDetail(payload)
+      })
+      .catch((err) => {
+        if (!cancelled) setDetailError(err.message || 'No se pudo cargar la caracterización.')
+      })
+    function onKeyDown(event) {
+      if (event.key === 'Escape') setDetailStatus('')
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      cancelled = true
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [detailStatus])
 
   async function handleLogout() {
     await logoutAccount()
@@ -119,13 +286,23 @@ export function CharacterizationPage() {
           </section>
 
           <section className="char-section">
-            <SectionTitle title="Situación académica" total={totalOf(aspirants.academicStatus)} />
+            <SectionTitle
+              title="Situación académica"
+              total={totalOf(aspirants.academicStatus)}
+              helpOpen={academicHint}
+              onHelp={() => setAcademicHint((open) => !open)}
+            />
             <BarChart
               items={aspirants.academicStatus.map((item) => ({
+                key: item.key,
                 label: ACADEMIC_LABELS[item.key] || item.key,
                 count: item.count,
               }))}
+              onItem={(item) => setDetailStatus(item.key)}
             />
+            {academicHint ? (
+              <p className="hint">Elige Estudiante o Egresado para ver la caracterización de ese grupo.</p>
+            ) : null}
           </section>
 
           <section className="char-section">
@@ -161,7 +338,7 @@ export function CharacterizationPage() {
           </section>
 
           <section className="char-section">
-            <SectionTitle title="Completitud" total={totalOf(aspirants.completeness)} />
+            <SectionTitle title="Completitud de perfil" total={totalOf(aspirants.completeness)} />
             <BarChart
               items={aspirants.completeness.map((item) => ({
                 label: `${item.pct} %`,
@@ -241,6 +418,14 @@ export function CharacterizationPage() {
             <SectionTitle title="Intereses" total={data.interests.total} />
           </section>
         </>
+      ) : null}
+      {detailStatus ? (
+        <GroupModal
+          status={detailStatus}
+          detail={detail}
+          error={detailError}
+          onClose={() => setDetailStatus('')}
+        />
       ) : null}
     </Shell>
   )

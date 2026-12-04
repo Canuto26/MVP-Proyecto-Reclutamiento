@@ -27,7 +27,8 @@ function completenessCounts(rows) {
   return [...known, ...extra]
 }
 
-export async function getCharacterization() {
+export async function getCharacterization(academicStatus = null) {
+  const params = [academicStatus]
   const [
     aspirantTotal,
     academic,
@@ -45,41 +46,58 @@ export async function getCharacterization() {
     zoneMissing,
     interests,
   ] = await Promise.all([
-    pool.query('SELECT COUNT(*)::int AS count FROM aspirant_profiles'),
+    pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM aspirant_profiles
+       WHERE ($1::text IS NULL OR academic_status = $1)`,
+      params,
+    ),
     pool.query(
       `SELECT academic_status AS key, COUNT(*)::int AS count
        FROM aspirant_profiles
+       WHERE ($1::text IS NULL OR academic_status = $1)
        GROUP BY 1`,
+      params,
     ),
     pool.query(
       `SELECT COALESCE(NULLIF(btrim(availability_status), ''), 'sin_dato') AS key,
               COUNT(*)::int AS count
        FROM aspirant_profiles
+       WHERE ($1::text IS NULL OR academic_status = $1)
        GROUP BY 1`,
+      params,
     ),
     pool.query(
       `SELECT COALESCE(NULLIF(btrim(work_modality), ''), 'sin_dato') AS key,
               COUNT(*)::int AS count
        FROM aspirant_profiles
+       WHERE ($1::text IS NULL OR academic_status = $1)
        GROUP BY 1`,
+      params,
     ),
     pool.query(
       `SELECT btrim(primary_specialty) AS name, COUNT(*)::int AS count
        FROM aspirant_profiles
        WHERE primary_specialty IS NOT NULL AND btrim(primary_specialty) <> ''
+         AND ($1::text IS NULL OR academic_status = $1)
        GROUP BY 1
        ORDER BY count DESC, name ASC`,
+      params,
     ),
     pool.query(
       `SELECT COUNT(*)::int AS count
        FROM aspirant_profiles
-       WHERE primary_specialty IS NULL OR btrim(primary_specialty) = ''`,
+       WHERE (primary_specialty IS NULL OR btrim(primary_specialty) = '')
+         AND ($1::text IS NULL OR academic_status = $1)`,
+      params,
     ),
     pool.query(
       `SELECT completeness_pct AS key, COUNT(*)::int AS count
        FROM aspirant_profiles
+       WHERE ($1::text IS NULL OR academic_status = $1)
        GROUP BY 1
        ORDER BY 1`,
+      params,
     ),
     pool.query(
       `WITH latest AS (
@@ -93,7 +111,9 @@ export async function getCharacterization() {
               COUNT(*)::int AS count
        FROM aspirant_profiles profiles
        LEFT JOIN latest ON latest.aspirant_profile_id = profiles.id
+       WHERE ($1::text IS NULL OR profiles.academic_status = $1)
        GROUP BY 1`,
+      params,
     ),
     pool.query(
       `SELECT
@@ -109,15 +129,20 @@ export async function getCharacterization() {
          COUNT(*) FILTER (
            WHERE cv_stored_name IS NOT NULL AND btrim(cv_stored_name) <> ''
          )::int AS cv
-       FROM aspirant_profiles`,
+       FROM aspirant_profiles
+       WHERE ($1::text IS NULL OR academic_status = $1)`,
+      params,
     ),
     pool.query(
-      `SELECT MIN(btrim(name)) AS name,
-              COUNT(DISTINCT aspirant_profile_id)::int AS count
-       FROM aspirant_competencies
-       WHERE btrim(name) <> ''
-       GROUP BY lower(btrim(name))
+      `SELECT MIN(btrim(competencies.name)) AS name,
+              COUNT(DISTINCT competencies.aspirant_profile_id)::int AS count
+       FROM aspirant_competencies competencies
+       JOIN aspirant_profiles profiles ON profiles.id = competencies.aspirant_profile_id
+       WHERE btrim(competencies.name) <> ''
+         AND ($1::text IS NULL OR profiles.academic_status = $1)
+       GROUP BY lower(btrim(competencies.name))
        ORDER BY count DESC, name ASC`,
+      params,
     ),
     pool.query('SELECT COUNT(*)::int AS count FROM recruiter_profiles'),
     pool.query(
@@ -138,13 +163,20 @@ export async function getCharacterization() {
        FROM recruiter_profiles
        WHERE zone IS NULL OR btrim(zone) = ''`,
     ),
-    pool.query('SELECT COUNT(*)::int AS count FROM recruiter_interests'),
+    pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM recruiter_interests interests
+       JOIN aspirant_profiles profiles ON profiles.id = interests.aspirant_profile_id
+       WHERE ($1::text IS NULL OR profiles.academic_status = $1)`,
+      params,
+    ),
   ])
 
   const links = published.rows[0]
 
   return {
     program: PROGRAMA_FIJO,
+    ...(academicStatus ? { academicStatus } : {}),
     aspirants: {
       total: aspirantTotal.rows[0].count,
       academicStatus: countsBy(academic.rows, ACADEMIC),

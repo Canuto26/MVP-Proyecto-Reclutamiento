@@ -164,6 +164,29 @@ describe('Caracterización del administrador', { concurrency: false }, () => {
     for (const secret of [secretName, secretCompany, aspEmail, recEmail, adminEmail, secretUrl, secretFile, secretNote]) {
       assert.equal(text.includes(secret), false, secret)
     }
+
+    const egresados = await request('/api/v1/admin/caracterizacion?academicStatus=egresado', { token: adminToken })
+    assert.equal(egresados.status, 200)
+    assert.equal(egresados.data.academicStatus, 'egresado')
+    assert.equal(egresados.data.aspirants.total, countOf(egresados.data.aspirants.academicStatus, 'egresado'))
+    assert.equal(countOf(egresados.data.aspirants.academicStatus, 'estudiante'), 0)
+    assert.equal(named(egresados.data.aspirants.specialties, specialtyName), 1)
+    assert.equal(named(egresados.data.aspirants.competencies, competencyName), 1)
+    assert.ok(egresados.data.interests.total >= 1)
+    assert.ok(egresados.data.interests.total <= data.interests.total)
+
+    const estudiantes = await request('/api/v1/admin/caracterizacion?academicStatus=estudiante', { token: adminToken })
+    assert.equal(estudiantes.status, 200)
+    assert.equal(named(estudiantes.data.aspirants.specialties, specialtyName), 0)
+    assert.equal(named(estudiantes.data.aspirants.competencies, competencyName), 0)
+
+    const invalid = await request('/api/v1/admin/caracterizacion?academicStatus=administrador', { token: adminToken })
+    assert.equal(invalid.status, 400)
+
+    const filteredText = JSON.stringify(egresados.data)
+    for (const secret of [secretName, secretCompany, aspEmail, recEmail, adminEmail, secretUrl, secretFile, secretNote]) {
+      assert.equal(filteredText.includes(secret), false, secret)
+    }
   })
 
   test('aspirante y anónimo no consultan la caracterización', async () => {
