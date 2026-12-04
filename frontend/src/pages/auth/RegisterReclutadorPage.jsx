@@ -109,6 +109,7 @@ export function RegisterReclutadorPage() {
                 id="contacto"
                 type="text"
                 value={form.contactName}
+                maxLength={150}
                 onChange={(event) => update('contactName', event.target.value)}
                 autoComplete="name"
               />
@@ -123,6 +124,7 @@ export function RegisterReclutadorPage() {
                 type="text"
                 placeholder="Startup, microempresa…"
                 value={form.companyName}
+                maxLength={200}
                 onChange={(event) => update('companyName', event.target.value)}
               />
             </Field>
@@ -131,6 +133,7 @@ export function RegisterReclutadorPage() {
                 id="email"
                 type="email"
                 value={form.email}
+                maxLength={150}
                 onChange={(event) => update('email', event.target.value)}
                 autoComplete="email"
               />
@@ -147,6 +150,7 @@ export function RegisterReclutadorPage() {
                 id="cargo"
                 type="text"
                 value={form.contactRole}
+                maxLength={120}
                 onChange={(event) => update('contactRole', event.target.value)}
               />
             </Field>
@@ -156,6 +160,7 @@ export function RegisterReclutadorPage() {
                   id="pass"
                   type="password"
                   value={form.password}
+                  maxLength={72}
                   onChange={(event) => update('password', event.target.value)}
                   autoComplete="new-password"
                 />
@@ -165,6 +170,7 @@ export function RegisterReclutadorPage() {
                   id="pass2"
                   type="password"
                   value={form.confirm}
+                  maxLength={72}
                   onChange={(event) => update('confirm', event.target.value)}
                   autoComplete="new-password"
                 />

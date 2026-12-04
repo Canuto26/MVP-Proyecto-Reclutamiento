@@ -116,6 +116,7 @@ export function CompanyPage() {
             <Input
               id="contacto"
               value={form.contactName}
+              maxLength={150}
               onChange={(event) => update('contactName', event.target.value)}
             />
           </Field>
@@ -123,6 +124,7 @@ export function CompanyPage() {
             <Input
               id="empresa"
               value={form.companyName}
+              maxLength={200}
               onChange={(event) => update('companyName', event.target.value)}
             />
           </Field>
@@ -131,6 +133,7 @@ export function CompanyPage() {
               <Input
                 id="cargo"
                 value={form.contactRole}
+                maxLength={120}
                 onChange={(event) => update('contactRole', event.target.value)}
               />
             </Field>

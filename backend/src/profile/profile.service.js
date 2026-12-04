@@ -20,6 +20,7 @@ const PERSON_NAME = /^[\p{L}]+(?:[ -][\p{L}]+)*$/u
 function personNameError(value, emptyMessage) {
   const name = String(value || '').trim()
   if (!name) return emptyMessage
+  if (name.length > 150) return 'El nombre de la persona no puede superar 150 caracteres.'
   if (!PERSON_NAME.test(name)) return 'El nombre de la persona no admite cifras.'
   return null
 }
@@ -267,10 +268,17 @@ export async function patchRecruiterProfile(user, body) {
   if (body?.companyName !== undefined) {
     const companyName = String(body.companyName || '').trim()
     if (!companyName) details.push(fieldError('companyName', 'Ingresa el nombre de la empresa.'))
-    setColumn('company_name', companyName)
+    else if (companyName.length > 200) {
+      details.push(fieldError('companyName', 'El nombre de la empresa no puede superar 200 caracteres.'))
+    } else setColumn('company_name', companyName)
   }
 
-  if (body?.contactRole !== undefined) setColumn('contact_role', trimOrNull(body.contactRole))
+  if (body?.contactRole !== undefined) {
+    const contactRole = trimOrNull(body.contactRole)
+    if (contactRole && contactRole.length > 120) {
+      details.push(fieldError('contactRole', 'El cargo no puede superar 120 caracteres.'))
+    } else setColumn('contact_role', contactRole)
+  }
   if (body?.zone !== undefined) setColumn('zone', trimOrNull(body.zone))
 
   if (body?.orgType !== undefined) {

@@ -6,6 +6,9 @@ export function validatePasswords(password, confirm) {
   if (!password || password.length < 8) {
     return 'La contraseña debe tener al menos 8 caracteres.'
   }
+  if (new TextEncoder().encode(password).length > 72) {
+    return 'La contraseña no puede superar 72 bytes.'
+  }
   if (password !== confirm) {
     return 'Las contraseñas no coinciden.'
   }
@@ -17,6 +20,7 @@ const PERSON_NAME = /^[\p{L}]+(?:[ -][\p{L}]+)*$/u
 export function validatePersonName(value, emptyMessage) {
   const name = String(value || '').trim()
   if (!name) return emptyMessage
+  if (name.length > 150) return 'El nombre de la persona no puede superar 150 caracteres.'
   if (!PERSON_NAME.test(name)) return 'El nombre de la persona no admite cifras.'
   return null
 }

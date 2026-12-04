@@ -11,6 +11,12 @@ export const FORGOT_MESSAGE = 'Si el correo existe, recibirás instrucciones.'
 export const REGISTER_MESSAGE =
   'Revisa tu correo e ingresa el código para empezar la sesión.'
 const PERSON_NAME = /^[\p{L}]+(?:[ -][\p{L}]+)*$/u
+const PERSON_NAME_MAX = 150
+const EMAIL_MAX = 150
+const COMPANY_NAME_MAX = 200
+const CONTACT_ROLE_MAX = 120
+const PASSWORD_MIN = 8
+const PASSWORD_MAX_BYTES = 72
 const CONFIRMATION_CODE = 'El código no es válido o expiró.'
 const CODE_ATTEMPTS = 5
 const SALT_ROUNDS = 10
@@ -18,7 +24,17 @@ const SALT_ROUNDS = 10
 function personNameError(value, emptyMessage) {
   const name = String(value || '').trim()
   if (!name) return emptyMessage
+  if (name.length > PERSON_NAME_MAX) return 'El nombre de la persona no puede superar 150 caracteres.'
   if (!PERSON_NAME.test(name)) return 'El nombre de la persona no admite cifras.'
+  return null
+}
+
+function passwordError(password) {
+  const value = String(password || '')
+  if (value.length < PASSWORD_MIN) return 'La contraseña debe tener al menos 8 caracteres.'
+  if (Buffer.byteLength(value, 'utf8') > PASSWORD_MAX_BYTES) {
+    return 'La contraseña no puede superar 72 bytes.'
+  }
   return null
 }
 
@@ -55,9 +71,11 @@ export function validateRegisterBody(body) {
   const consentAccepted = body?.consentAccepted === true
 
   if (!email) details.push(fieldError('email', 'Ingresa un correo electrónico.'))
-  if (!password || String(password).length < 8) {
-    details.push(fieldError('password', 'La contraseña debe tener al menos 8 caracteres.'))
+  else if (email.length > EMAIL_MAX) {
+    details.push(fieldError('email', 'El correo no puede superar 150 caracteres.'))
   }
+  const passwordMessage = passwordError(password)
+  if (passwordMessage) details.push(fieldError('password', passwordMessage))
   if (role !== 'aspirante' && role !== 'reclutador') {
     details.push(fieldError('role', 'El rol debe ser aspirante o reclutador.'))
   }
@@ -85,6 +103,12 @@ export function validateRegisterBody(body) {
     const contactNameError = personNameError(contactName, 'Ingresa el nombre del contacto.')
     if (contactNameError) details.push(fieldError('reclutador.contactName', contactNameError))
     if (!companyName) details.push(fieldError('reclutador.companyName', 'Ingresa el nombre de la empresa.'))
+    else if (companyName.length > COMPANY_NAME_MAX) {
+      details.push(fieldError('reclutador.companyName', 'El nombre de la empresa no puede superar 200 caracteres.'))
+    }
+    if (contactRole && contactRole.length > CONTACT_ROLE_MAX) {
+      details.push(fieldError('reclutador.contactRole', 'El cargo no puede superar 120 caracteres.'))
+    }
     profile = { contactName, companyName, contactRole }
   }
 
@@ -378,8 +402,12 @@ export async function resetPassword(body) {
   const code = String(body?.code || '').trim()
   const newPassword = body?.newPassword
 
-  if (!email || !/^\d{6}$/.test(code) || !newPassword || String(newPassword).length < 8) {
-    throw invalidResetCode()
+  if (!email || !/^\d{6}$/.test(code)) throw invalidResetCode()
+  const passwordMessage = passwordError(newPassword)
+  if (passwordMessage) {
+    throw new AuthError(400, 'VALIDATION_ERROR', passwordMessage, [
+      fieldError('newPassword', passwordMessage),
+    ])
   }
 
   const userResult = await pool.query(

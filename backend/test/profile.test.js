@@ -198,6 +198,15 @@ describe('API Perfiles', { concurrency: false }, () => {
     assert.equal(numericName.data.error.details[0].field, 'fullName')
     assert.equal(numericName.data.error.details[0].message, 'El nombre de la persona no admite cifras.')
 
+    const longName = await request('/api/v1/aspirante/perfil', {
+      method: 'PATCH',
+      token: aspToken,
+      body: { fullName: 'A'.repeat(151) },
+    })
+    assert.equal(longName.status, 400)
+    assert.equal(longName.data.error.details[0].field, 'fullName')
+    assert.equal(longName.data.error.details[0].message, 'El nombre de la persona no puede superar 150 caracteres.')
+
     const patched = await request('/api/v1/aspirante/perfil', {
       method: 'PATCH',
       token: aspToken,

@@ -182,6 +182,7 @@ export function ProfileEditorPage() {
               <Input
                 id="nombre"
                 value={form.fullName}
+                maxLength={150}
                 onChange={(event) => update('fullName', event.target.value)}
               />
             </Field>

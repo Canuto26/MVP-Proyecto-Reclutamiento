@@ -113,6 +113,7 @@ export function RecoverPage() {
                     id="password"
                     type="password"
                     value={password}
+                    maxLength={72}
                     onChange={(event) => setPassword(event.target.value)}
                     autoComplete="new-password"
                   />
@@ -122,6 +123,7 @@ export function RecoverPage() {
                     id="confirm"
                     type="password"
                     value={confirm}
+                    maxLength={72}
                     onChange={(event) => setConfirm(event.target.value)}
                     autoComplete="new-password"
                   />

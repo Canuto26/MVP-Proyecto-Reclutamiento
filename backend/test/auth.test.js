@@ -157,6 +157,28 @@ test('POST /auth/register deja la cuenta pendiente hasta que coincida el código
   assert.equal(numericContact.status, 400)
   assert.equal(numericContact.data.error.details[0].field, 'reclutador.contactName')
 
+  const longName = await request('/api/v1/auth/register', {
+    method: 'POST',
+    body: {
+      ...aspiranteBody(`largo.${stamp}@apto.test`),
+      aspirante: { ...aspiranteBody(aspEmail).aspirante, fullName: 'A'.repeat(151) },
+    },
+  })
+  assert.equal(longName.status, 400)
+  assert.equal(longName.data.error.details[0].field, 'aspirante.fullName')
+  assert.equal(
+    longName.data.error.details[0].message,
+    'El nombre de la persona no puede superar 150 caracteres.',
+  )
+
+  const longPassword = await request('/api/v1/auth/register', {
+    method: 'POST',
+    body: { ...aspiranteBody(`clave.${stamp}@apto.test`), password: 'a'.repeat(73) },
+  })
+  assert.equal(longPassword.status, 400)
+  assert.equal(longPassword.data.error.details[0].field, 'password')
+  assert.equal(longPassword.data.error.details[0].message, 'La contraseña no puede superar 72 bytes.')
+
   const rec = await request('/api/v1/auth/register', {
     method: 'POST',
     body: {

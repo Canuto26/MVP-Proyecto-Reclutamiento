@@ -118,6 +118,7 @@ export function RegisterAspirantePage() {
                 type="text"
                 placeholder="William Steven Villamil"
                 value={form.fullName}
+                maxLength={150}
                 onChange={(event) => update('fullName', event.target.value)}
                 autoComplete="name"
               />
@@ -128,6 +129,7 @@ export function RegisterAspirantePage() {
                 type="email"
                 placeholder="tu@correo.com"
                 value={form.email}
+                maxLength={150}
                 onChange={(event) => update('email', event.target.value)}
                 autoComplete="email"
               />
@@ -138,6 +140,7 @@ export function RegisterAspirantePage() {
                   id="pass"
                   type="password"
                   placeholder="Mín. 8 caracteres"
+                  maxLength={72}
                   value={form.password}
                   onChange={(event) => update('password', event.target.value)}
                   autoComplete="new-password"
@@ -147,6 +150,7 @@ export function RegisterAspirantePage() {
                 <Input
                   id="pass2"
                   type="password"
+                  maxLength={72}
                   value={form.confirm}
                   onChange={(event) => update('confirm', event.target.value)}
                   autoComplete="new-password"
