@@ -22,31 +22,46 @@ function plainLabel(value, lookup) {
   return lookup(value)
 }
 
-function CountGrid({ items }) {
+function totalOf(items) {
+  return items.reduce((sum, item) => sum + (Number(item.count) || 0), 0)
+}
+
+function SectionTitle({ title, total }) {
   return (
-    <div className="char-grid">
-      {items.map((item) => (
-        <article className="char-stat" key={item.label}>
-          <p className="char-stat__value">{item.count}</p>
-          <p className="char-stat__label">{item.label}</p>
-        </article>
-      ))}
+    <div className="char-section__head">
+      <h2>{title}</h2>
+      <p className="char-section__total">{total}</p>
     </div>
   )
 }
 
-function NamedList({ items, empty }) {
-  if (items.length === 0) return <p className="muted">{empty}</p>
+function BarChart({ items }) {
+  const max = Math.max(1, ...items.map((item) => Number(item.count) || 0))
   return (
-    <ul className="char-list">
-      {items.map((item) => (
-        <li key={item.name}>
-          <span>{item.name}</span>
-          <strong>{item.count}</strong>
-        </li>
-      ))}
+    <ul className="char-bars">
+      {items.map((item) => {
+        const count = Number(item.count) || 0
+        return (
+          <li key={item.label}>
+            <div className="char-bars__meta">
+              <span>{item.label}</span>
+              <strong>{count}</strong>
+            </div>
+            <div className="char-bars__track">
+              <div className="char-bars__fill" style={{ width: `${(count / max) * 100}%` }} />
+            </div>
+          </li>
+        )
+      })}
     </ul>
   )
+}
+
+function namedBars(items, missingLabel, missingCount) {
+  return [
+    { label: missingLabel, count: missingCount },
+    ...items.map((item) => ({ label: item.name, count: item.count })),
+  ]
 }
 
 export function CharacterizationPage() {
@@ -100,13 +115,12 @@ export function CharacterizationPage() {
       {aspirants && recruiters ? (
         <>
           <section className="char-section">
-            <h2>Aspirantes</h2>
-            <CountGrid items={[{ label: 'Perfiles', count: aspirants.total }]} />
+            <SectionTitle title="Aspirantes" total={aspirants.total} />
           </section>
 
           <section className="char-section">
-            <h2>Situación académica</h2>
-            <CountGrid
+            <SectionTitle title="Situación académica" total={totalOf(aspirants.academicStatus)} />
+            <BarChart
               items={aspirants.academicStatus.map((item) => ({
                 label: ACADEMIC_LABELS[item.key] || item.key,
                 count: item.count,
@@ -115,8 +129,8 @@ export function CharacterizationPage() {
           </section>
 
           <section className="char-section">
-            <h2>Disponibilidad</h2>
-            <CountGrid
+            <SectionTitle title="Disponibilidad" total={totalOf(aspirants.availability)} />
+            <BarChart
               items={aspirants.availability.map((item) => ({
                 label: plainLabel(item.key, availabilityLabel),
                 count: item.count,
@@ -125,8 +139,8 @@ export function CharacterizationPage() {
           </section>
 
           <section className="char-section">
-            <h2>Modalidad</h2>
-            <CountGrid
+            <SectionTitle title="Modalidad" total={totalOf(aspirants.modality)} />
+            <BarChart
               items={aspirants.modality.map((item) => ({
                 label: plainLabel(item.key, modalityLabel),
                 count: item.count,
@@ -135,18 +149,20 @@ export function CharacterizationPage() {
           </section>
 
           <section className="char-section">
-            <h2>Especialidad</h2>
-            <CountGrid items={[{ label: 'Sin especialidad', count: aspirants.specialtyMissing }]} />
-            {aspirants.specialties.length > 0 ? (
-              <NamedList items={aspirants.specialties} empty="" />
-            ) : aspirants.specialtyMissing === 0 ? (
+            <SectionTitle
+              title="Especialidad"
+              total={aspirants.specialtyMissing + totalOf(aspirants.specialties)}
+            />
+            {aspirants.total === 0 ? (
               <p className="muted">Ningún perfil tiene especialidad registrada.</p>
-            ) : null}
+            ) : (
+              <BarChart items={namedBars(aspirants.specialties, 'Sin especialidad', aspirants.specialtyMissing)} />
+            )}
           </section>
 
           <section className="char-section">
-            <h2>Completitud</h2>
-            <CountGrid
+            <SectionTitle title="Completitud" total={totalOf(aspirants.completeness)} />
+            <BarChart
               items={aspirants.completeness.map((item) => ({
                 label: `${item.pct} %`,
                 count: item.count,
@@ -155,8 +171,8 @@ export function CharacterizationPage() {
           </section>
 
           <section className="char-section">
-            <h2>Verificación</h2>
-            <CountGrid
+            <SectionTitle title="Verificación" total={totalOf(aspirants.kyc)} />
+            <BarChart
               items={aspirants.kyc.map((item) => ({
                 label: kycBadgeLabel(item.key),
                 count: item.count,
@@ -165,8 +181,16 @@ export function CharacterizationPage() {
           </section>
 
           <section className="char-section">
-            <h2>Enlaces y hoja de vida</h2>
-            <CountGrid
+            <SectionTitle
+              title="Enlaces y hoja de vida"
+              total={
+                aspirants.published.linkedin
+                + aspirants.published.github
+                + aspirants.published.portfolio
+                + aspirants.published.cv
+              }
+            />
+            <BarChart
               items={[
                 { label: 'LinkedIn', count: aspirants.published.linkedin },
                 { label: 'GitHub', count: aspirants.published.github },
@@ -177,18 +201,26 @@ export function CharacterizationPage() {
           </section>
 
           <section className="char-section">
-            <h2>Competencias</h2>
-            <NamedList items={aspirants.competencies} empty="Ningún perfil tiene competencias registradas." />
+            <SectionTitle title="Competencias" total={totalOf(aspirants.competencies)} />
+            {aspirants.competencies.length === 0 ? (
+              <p className="muted">Ningún perfil tiene competencias registradas.</p>
+            ) : (
+              <BarChart
+                items={aspirants.competencies.map((item) => ({
+                  label: item.name,
+                  count: item.count,
+                }))}
+              />
+            )}
           </section>
 
           <section className="char-section">
-            <h2>Reclutadores</h2>
-            <CountGrid items={[{ label: 'Empresas', count: recruiters.total }]} />
+            <SectionTitle title="Reclutadores" total={recruiters.total} />
           </section>
 
           <section className="char-section">
-            <h2>Tipo de organización</h2>
-            <CountGrid
+            <SectionTitle title="Tipo de organización" total={totalOf(recruiters.orgType)} />
+            <BarChart
               items={recruiters.orgType.map((item) => ({
                 label: item.key === 'sin_dato' ? 'Sin dato' : optionLabel(ORG_TYPE_OPTIONS, item.key),
                 count: item.count,
@@ -197,18 +229,16 @@ export function CharacterizationPage() {
           </section>
 
           <section className="char-section">
-            <h2>Zona</h2>
-            <CountGrid items={[{ label: 'Sin zona', count: recruiters.zoneMissing }]} />
-            {recruiters.zones.length > 0 ? (
-              <NamedList items={recruiters.zones} empty="" />
-            ) : recruiters.zoneMissing === 0 ? (
+            <SectionTitle title="Zona" total={recruiters.zoneMissing + totalOf(recruiters.zones)} />
+            {recruiters.total === 0 ? (
               <p className="muted">Ninguna empresa tiene zona registrada.</p>
-            ) : null}
+            ) : (
+              <BarChart items={namedBars(recruiters.zones, 'Sin zona', recruiters.zoneMissing)} />
+            )}
           </section>
 
           <section className="char-section">
-            <h2>Intereses</h2>
-            <CountGrid items={[{ label: 'Intereses registrados', count: data.interests.total }]} />
+            <SectionTitle title="Intereses" total={data.interests.total} />
           </section>
         </>
       ) : null}
