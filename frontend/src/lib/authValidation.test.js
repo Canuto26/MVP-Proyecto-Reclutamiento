@@ -35,4 +35,5 @@ test('validatePersonName rechaza cifras y acepta letras, espacios y guion', () =
 test('homePathForRole apunta al home del rol', () => {
   assert.equal(homePathForRole('aspirante'), '/inicio/aspirante')
   assert.equal(homePathForRole('reclutador'), '/inicio/reclutador')
+  assert.equal(homePathForRole('administrador'), '/inicio/administrador')
 })

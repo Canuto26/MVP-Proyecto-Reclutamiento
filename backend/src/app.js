@@ -1,6 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import { authRouter } from './auth/auth.routes.js'
+import { characterizationRouter } from './characterization/characterization.routes.js'
 import { dashboardRouter } from './dashboard/dashboard.routes.js'
 import { kycRouter } from './kyc/kyc.routes.js'
 import { profileRouter } from './profile/profile.routes.js'
@@ -37,6 +38,7 @@ export function createApp() {
   app.use('/api/v1', kycRouter)
   app.use('/api/v1', profileRouter)
   app.use('/api/v1', dashboardRouter)
+  app.use('/api/v1', characterizationRouter)
 
   app.use((req, res) => {
     sendError(res, 404, 'NOT_FOUND', 'No se encontró el recurso.')

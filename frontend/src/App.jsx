@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthBootstrap } from './components/auth/AuthBootstrap.jsx'
 import { RedirectIfAuthed, RequireReadyForKyc, RequireRole } from './components/auth/RequireRole.jsx'
+import { CharacterizationPage } from './pages/admin/CharacterizationPage.jsx'
 import { HomeAspirantePage } from './pages/auth/HomeAspirantePage.jsx'
 import { HomeReclutadorPage } from './pages/auth/HomeReclutadorPage.jsx'
 import { LandingPage } from './pages/auth/LandingPage.jsx'
@@ -80,6 +81,14 @@ export default function App() {
           element={
             <RequireRole role="reclutador">
               <HomeReclutadorPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/inicio/administrador"
+          element={
+            <RequireRole role="administrador">
+              <CharacterizationPage />
             </RequireRole>
           }
         />
