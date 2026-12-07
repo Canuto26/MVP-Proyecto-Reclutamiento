@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { PASSWORD_MESSAGES } from './passwordPolicy.js'
 import {
   homePathForRole,
   validateConsent,
@@ -7,14 +8,19 @@ import {
   validatePersonName,
 } from './authValidation.js'
 
-test('validatePasswords exige 8 caracteres y confirmación', () => {
-  assert.equal(validatePasswords('corta', 'corta'), 'La contraseña debe tener al menos 8 caracteres.')
-  assert.equal(validatePasswords('clave1234', 'otra'), 'Las contraseñas no coinciden.')
-  assert.equal(validatePasswords('clave1234', 'clave1234'), null)
+const strong = 'Ruta!Nube#Solar9'
+
+test('validatePasswords exige variedad, confirma y rechaza patrones débiles', () => {
+  assert.equal(validatePasswords('corta', 'corta'), PASSWORD_MESSAGES.min)
+  assert.equal(validatePasswords(strong, 'Otra!Nube#Solar9'), 'Las contraseñas no coinciden.')
+  assert.equal(validatePasswords(strong, strong), null)
+  assert.equal(validatePasswords('Clave1234', 'Clave1234'), PASSWORD_MESSAGES.variety)
+  assert.equal(validatePasswords('Password1!', 'Password1!'), PASSWORD_MESSAGES.weak)
   assert.equal(
-    validatePasswords('a'.repeat(73), 'a'.repeat(73)),
-    'La contraseña no puede superar 72 bytes.',
+    validatePasswords(strong, strong, { name: 'Ruta Solar' }),
+    PASSWORD_MESSAGES.personal,
   )
+  assert.equal(validatePasswords('a'.repeat(73), 'a'.repeat(73)), PASSWORD_MESSAGES.max)
 })
 
 test('validateConsent es bloqueante', () => {
@@ -24,7 +30,7 @@ test('validateConsent es bloqueante', () => {
 
 test('validatePersonName rechaza cifras y acepta letras, espacios y guion', () => {
   assert.equal(validatePersonName('   ', 'Ingresa tu nombre completo.'), 'Ingresa tu nombre completo.')
-  assert.equal(validatePersonName('Ana 2', 'Ingresa tu nombre completo.'), 'El nombre de la persona no admite cifras.')
+  assert.equal(validatePersonName('Ana 2', 'Ingresa tu nombre completo.'), 'No se aceptan caracteres numéricos.')
   assert.equal(validatePersonName('Ana María Núñez-León', 'Ingresa tu nombre completo.'), null)
   assert.equal(
     validatePersonName('A'.repeat(151), 'Ingresa tu nombre completo.'),

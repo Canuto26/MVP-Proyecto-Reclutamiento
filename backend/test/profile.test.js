@@ -11,7 +11,7 @@ import { MAX_COMPETENCIES } from '../src/profile/children.service.js'
 process.env.NODE_ENV = 'test'
 
 const stamp = Date.now()
-const password = 'ClaveAuth15'
+const password = 'Ruta!Nube#Solar9'
 const aspEmail = `asp.prof.${stamp}@apto.test`
 const asp2Email = `asp2.prof.${stamp}@apto.test`
 const recEmail = `rec.prof.${stamp}@apto.test`
@@ -196,7 +196,7 @@ describe('API Perfiles', { concurrency: false }, () => {
     })
     assert.equal(numericName.status, 400)
     assert.equal(numericName.data.error.details[0].field, 'fullName')
-    assert.equal(numericName.data.error.details[0].message, 'El nombre de la persona no admite cifras.')
+    assert.equal(numericName.data.error.details[0].message, 'No se aceptan caracteres numéricos.')
 
     const longName = await request('/api/v1/aspirante/perfil', {
       method: 'PATCH',

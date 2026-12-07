@@ -12,6 +12,7 @@ import {
   validatePasswords,
   validatePersonName,
 } from '../../lib/auth.js'
+import { PasswordGuide, PasswordTip } from '../../components/auth/PasswordGuide.jsx'
 import { CheckEmailNotice } from './CheckEmailNotice.jsx'
 import { clearRegisterDraft, readRegisterDraft, saveRegisterDraft } from '../../lib/registerDraft.js'
 
@@ -47,7 +48,10 @@ export function RegisterAspirantePage() {
     if (!form.email.trim()) nextErrors.email = 'Ingresa un correo electrónico.'
     if (!form.academicStatus) nextErrors.academicStatus = 'Selecciona tu condición académica.'
 
-    const passwordError = validatePasswords(form.password, form.confirm)
+    const passwordError = validatePasswords(form.password, form.confirm, {
+      name: form.fullName,
+      email: form.email,
+    })
     if (passwordError) nextErrors.password = passwordError
 
     const consentError = validateConsent(form.consent)
@@ -76,10 +80,13 @@ export function RegisterAspirantePage() {
       clearRegisterDraft()
     } catch (error) {
       const nameDetail = error.details?.find((detail) => detail.field === 'aspirante.fullName')
+      const passwordDetail = error.details?.find((detail) => detail.field === 'password')
       if (error.code === 'EMAIL_EXISTS') {
         setErrors({ email: 'Ya existe una cuenta con ese correo.' })
       } else if (nameDetail) {
         setErrors({ fullName: nameDetail.message })
+      } else if (passwordDetail) {
+        setErrors({ password: passwordDetail.message })
       } else {
         setErrors({ email: error.message || 'No se pudo crear la cuenta. Intenta de nuevo.' })
       }
@@ -136,15 +143,17 @@ export function RegisterAspirantePage() {
             </Field>
             <div className="field-grid field-grid--2">
               <Field label="Contraseña" htmlFor="pass" error={errors.password}>
-                <Input
-                  id="pass"
-                  type="password"
-                  placeholder="Mín. 8 caracteres"
-                  maxLength={72}
-                  value={form.password}
-                  onChange={(event) => update('password', event.target.value)}
-                  autoComplete="new-password"
-                />
+                <PasswordTip role="aspirante">
+                  <Input
+                    id="pass"
+                    type="password"
+                    placeholder="Mín. 8 caracteres"
+                    maxLength={72}
+                    value={form.password}
+                    onChange={(event) => update('password', event.target.value)}
+                    autoComplete="new-password"
+                  />
+                </PasswordTip>
               </Field>
               <Field label="Confirmar contraseña" htmlFor="pass2">
                 <Input
@@ -157,6 +166,10 @@ export function RegisterAspirantePage() {
                 />
               </Field>
             </div>
+            <PasswordGuide
+              password={form.password}
+              context={{ name: form.fullName, email: form.email }}
+            />
             <div className="field-grid field-grid--2">
               <Field
                 label="Condición académica"

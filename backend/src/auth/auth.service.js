@@ -5,6 +5,7 @@ import { hashToken, signAccessToken, toAuthEnvelope } from './jwt.js'
 import { sendConfirmationCode, sendPasswordResetCode } from './mail.js'
 import { ProfileError } from '../profile/errors.js'
 import { getAspirantProfileSummary } from '../profile/profile.service.js'
+import { passwordError } from './passwordPolicy.js'
 
 export const PROGRAMA_FIJO = 'Ingeniería de Sistemas — Ubaté'
 export const FORGOT_MESSAGE = 'Si el correo existe, recibirás instrucciones.'
@@ -15,8 +16,6 @@ const PERSON_NAME_MAX = 150
 const EMAIL_MAX = 150
 const COMPANY_NAME_MAX = 200
 const CONTACT_ROLE_MAX = 120
-const PASSWORD_MIN = 8
-const PASSWORD_MAX_BYTES = 72
 const CONFIRMATION_CODE = 'El código no es válido o expiró.'
 const CODE_ATTEMPTS = 5
 const SALT_ROUNDS = 10
@@ -25,16 +24,7 @@ function personNameError(value, emptyMessage) {
   const name = String(value || '').trim()
   if (!name) return emptyMessage
   if (name.length > PERSON_NAME_MAX) return 'El nombre de la persona no puede superar 150 caracteres.'
-  if (!PERSON_NAME.test(name)) return 'El nombre de la persona no admite cifras.'
-  return null
-}
-
-function passwordError(password) {
-  const value = String(password || '')
-  if (value.length < PASSWORD_MIN) return 'La contraseña debe tener al menos 8 caracteres.'
-  if (Buffer.byteLength(value, 'utf8') > PASSWORD_MAX_BYTES) {
-    return 'La contraseña no puede superar 72 bytes.'
-  }
+  if (!PERSON_NAME.test(name)) return 'No se aceptan caracteres numéricos.'
   return null
 }
 
@@ -74,8 +64,6 @@ export function validateRegisterBody(body) {
   else if (email.length > EMAIL_MAX) {
     details.push(fieldError('email', 'El correo no puede superar 150 caracteres.'))
   }
-  const passwordMessage = passwordError(password)
-  if (passwordMessage) details.push(fieldError('password', passwordMessage))
   if (role !== 'aspirante' && role !== 'reclutador') {
     details.push(fieldError('role', 'El rol debe ser aspirante o reclutador.'))
   }
@@ -84,6 +72,8 @@ export function validateRegisterBody(body) {
   }
 
   let profile = null
+  let personName = ''
+  let companyNameForPassword = ''
   if (role === 'aspirante') {
     const fullName = String(body?.aspirante?.fullName || '').trim()
     const academicStatus = body?.aspirante?.academicStatus
@@ -94,6 +84,7 @@ export function validateRegisterBody(body) {
       details.push(fieldError('aspirante.academicStatus', 'Selecciona tu condición académica.'))
     }
     profile = { fullName, academicStatus, program }
+    personName = fullName
   }
 
   if (role === 'reclutador') {
@@ -110,7 +101,16 @@ export function validateRegisterBody(body) {
       details.push(fieldError('reclutador.contactRole', 'El cargo no puede superar 120 caracteres.'))
     }
     profile = { contactName, companyName, contactRole }
+    personName = contactName
+    companyNameForPassword = companyName
   }
+
+  const passwordMessage = passwordError(password, {
+    email,
+    name: personName,
+    company: companyNameForPassword,
+  })
+  if (passwordMessage) details.push(fieldError('password', passwordMessage))
 
   if (details.length > 0) {
     throw new AuthError(400, 'VALIDATION_ERROR', 'Revisa los datos enviados.', details)
@@ -403,15 +403,22 @@ export async function resetPassword(body) {
   const newPassword = body?.newPassword
 
   if (!email || !/^\d{6}$/.test(code)) throw invalidResetCode()
-  const passwordMessage = passwordError(newPassword)
-  if (passwordMessage) {
-    throw new AuthError(400, 'VALIDATION_ERROR', passwordMessage, [
-      fieldError('newPassword', passwordMessage),
+  const structureMessage = passwordError(newPassword)
+  if (structureMessage) {
+    throw new AuthError(400, 'VALIDATION_ERROR', structureMessage, [
+      fieldError('newPassword', structureMessage),
     ])
   }
 
   const userResult = await pool.query(
-    `SELECT id FROM users WHERE email = $1 AND is_active = TRUE`,
+    `SELECT users.id,
+            aspirant_profiles.full_name,
+            recruiter_profiles.contact_name,
+            recruiter_profiles.company_name
+     FROM users
+     LEFT JOIN aspirant_profiles ON aspirant_profiles.user_id = users.id
+     LEFT JOIN recruiter_profiles ON recruiter_profiles.user_id = users.id
+     WHERE users.email = $1 AND users.is_active = TRUE`,
     [email],
   )
   const user = userResult.rows[0]
@@ -439,6 +446,17 @@ export async function resetPassword(body) {
       [row.id, CODE_ATTEMPTS],
     )
     throw invalidResetCode()
+  }
+
+  const personalMessage = passwordError(newPassword, {
+    email,
+    name: user.full_name || user.contact_name,
+    company: user.company_name,
+  })
+  if (personalMessage) {
+    throw new AuthError(400, 'VALIDATION_ERROR', personalMessage, [
+      fieldError('newPassword', personalMessage),
+    ])
   }
 
   const passwordHash = await bcrypt.hash(String(newPassword), SALT_ROUNDS)

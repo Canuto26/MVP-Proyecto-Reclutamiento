@@ -6,6 +6,7 @@ import { Checkbox } from '../../components/ui/Checkbox.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input } from '../../components/ui/Input.jsx'
 import { registerAccount, validateConsent, validatePasswords, validatePersonName } from '../../lib/auth.js'
+import { PasswordGuide, PasswordTip } from '../../components/auth/PasswordGuide.jsx'
 import { CheckEmailNotice } from './CheckEmailNotice.jsx'
 import { clearRegisterDraft, readRegisterDraft, saveRegisterDraft } from '../../lib/registerDraft.js'
 
@@ -41,7 +42,11 @@ export function RegisterReclutadorPage() {
     if (!form.companyName.trim()) nextErrors.companyName = 'Ingresa el nombre de la empresa.'
     if (!form.email.trim()) nextErrors.email = 'Ingresa un correo electrónico.'
 
-    const passwordError = validatePasswords(form.password, form.confirm)
+    const passwordError = validatePasswords(form.password, form.confirm, {
+      name: form.contactName,
+      email: form.email,
+      company: form.companyName,
+    })
     if (passwordError) nextErrors.password = passwordError
 
     const consentError = validateConsent(form.consent)
@@ -70,10 +75,13 @@ export function RegisterReclutadorPage() {
       clearRegisterDraft()
     } catch (error) {
       const nameDetail = error.details?.find((detail) => detail.field === 'reclutador.contactName')
+      const passwordDetail = error.details?.find((detail) => detail.field === 'password')
       if (error.code === 'EMAIL_EXISTS') {
         setErrors({ email: 'Ya existe una cuenta con ese correo.' })
       } else if (nameDetail) {
         setErrors({ contactName: nameDetail.message })
+      } else if (passwordDetail) {
+        setErrors({ password: passwordDetail.message })
       } else {
         setErrors({ email: error.message || 'No se pudo crear la cuenta. Intenta de nuevo.' })
       }
@@ -156,14 +164,17 @@ export function RegisterReclutadorPage() {
             </Field>
             <div className="field-grid field-grid--2">
               <Field label="Contraseña" htmlFor="pass" error={errors.password}>
-                <Input
-                  id="pass"
-                  type="password"
-                  value={form.password}
-                  maxLength={72}
-                  onChange={(event) => update('password', event.target.value)}
-                  autoComplete="new-password"
-                />
+                <PasswordTip role="reclutador">
+                  <Input
+                    id="pass"
+                    type="password"
+                    placeholder="Mín. 8 caracteres"
+                    maxLength={72}
+                    value={form.password}
+                    onChange={(event) => update('password', event.target.value)}
+                    autoComplete="new-password"
+                  />
+                </PasswordTip>
               </Field>
               <Field label="Confirmar contraseña" htmlFor="pass2">
                 <Input
@@ -176,6 +187,10 @@ export function RegisterReclutadorPage() {
                 />
               </Field>
             </div>
+            <PasswordGuide
+              password={form.password}
+              context={{ name: form.contactName, email: form.email, company: form.companyName }}
+            />
             <Checkbox
               id="consent-reclutador"
               checked={form.consent}

@@ -21,7 +21,7 @@ function personNameError(value, emptyMessage) {
   const name = String(value || '').trim()
   if (!name) return emptyMessage
   if (name.length > 150) return 'El nombre de la persona no puede superar 150 caracteres.'
-  if (!PERSON_NAME.test(name)) return 'El nombre de la persona no admite cifras.'
+  if (!PERSON_NAME.test(name)) return 'No se aceptan caracteres numéricos.'
   return null
 }
 

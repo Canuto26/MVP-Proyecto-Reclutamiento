@@ -8,7 +8,7 @@ import { pool } from '../src/db.js'
 process.env.NODE_ENV = 'test'
 
 const stamp = Date.now()
-const password = 'ClaveAuth15'
+const password = 'Ruta!Nube#Solar9'
 const aspEmail = `asp.kyc.${stamp}@apto.test`
 const asp2Email = `asp2.kyc.${stamp}@apto.test`
 const asp3Email = `asp3.kyc.${stamp}@apto.test`

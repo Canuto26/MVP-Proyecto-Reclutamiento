@@ -4,6 +4,7 @@ import { FormBrand, FormPanel } from '../../components/layout/FormPanel.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input } from '../../components/ui/Input.jsx'
+import { PasswordGuide, PasswordTip } from '../../components/auth/PasswordGuide.jsx'
 import { FORGOT_MESSAGE, requestPasswordReset, resetPassword, validatePasswords } from '../../lib/auth.js'
 
 export function RecoverPage() {
@@ -43,7 +44,7 @@ export function RecoverPage() {
       setError('Ingresa el código de seis dígitos.')
       return
     }
-    const passwordError = validatePasswords(password, confirm)
+    const passwordError = validatePasswords(password, confirm, { email })
     if (passwordError) {
       setError(passwordError)
       return
@@ -109,14 +110,16 @@ export function RecoverPage() {
                   />
                 </Field>
                 <Field label="Contraseña nueva" htmlFor="password">
-                  <Input
-                    id="password"
-                    type="password"
-                    value={password}
-                    maxLength={72}
-                    onChange={(event) => setPassword(event.target.value)}
-                    autoComplete="new-password"
-                  />
+                  <PasswordTip>
+                    <Input
+                      id="password"
+                      type="password"
+                      value={password}
+                      maxLength={72}
+                      onChange={(event) => setPassword(event.target.value)}
+                      autoComplete="new-password"
+                    />
+                  </PasswordTip>
                 </Field>
                 <Field label="Confirmar contraseña" htmlFor="confirm">
                   <Input
@@ -128,6 +131,7 @@ export function RecoverPage() {
                     autoComplete="new-password"
                   />
                 </Field>
+                <PasswordGuide password={password} context={{ email }} />
                 <Button type="submit" variant="primary" block disabled={submitting}>
                   {submitting ? 'Guardando…' : 'Cambiar contraseña'}
                 </Button>

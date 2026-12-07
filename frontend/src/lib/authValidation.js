@@ -2,16 +2,12 @@ export const PROGRAMA_FIJO = 'Ingeniería de Sistemas — Ubaté'
 export const LOGIN_ERROR_GENERIC = 'Correo o contraseña incorrectos.'
 export const FORGOT_MESSAGE = 'Si el correo existe, recibirás instrucciones.'
 
-export function validatePasswords(password, confirm) {
-  if (!password || password.length < 8) {
-    return 'La contraseña debe tener al menos 8 caracteres.'
-  }
-  if (new TextEncoder().encode(password).length > 72) {
-    return 'La contraseña no puede superar 72 bytes.'
-  }
-  if (password !== confirm) {
-    return 'Las contraseñas no coinciden.'
-  }
+import { inspectPassword } from './passwordPolicy.js'
+
+export function validatePasswords(password, confirm, context = {}) {
+  const report = inspectPassword(password, context)
+  if (report.error) return report.error
+  if (password !== confirm) return 'Las contraseñas no coinciden.'
   return null
 }
 
@@ -21,7 +17,7 @@ export function validatePersonName(value, emptyMessage) {
   const name = String(value || '').trim()
   if (!name) return emptyMessage
   if (name.length > 150) return 'El nombre de la persona no puede superar 150 caracteres.'
-  if (!PERSON_NAME.test(name)) return 'El nombre de la persona no admite cifras.'
+  if (!PERSON_NAME.test(name)) return 'No se aceptan caracteres numéricos.'
   return null
 }
 

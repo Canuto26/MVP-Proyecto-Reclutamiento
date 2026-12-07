@@ -9,7 +9,7 @@ import { pool } from '../src/db.js'
 process.env.NODE_ENV = 'test'
 
 const stamp = Date.now()
-const password = 'ClaveAuth15'
+const password = 'Ruta!Nube#Solar9'
 const adminEmail = `admin.${stamp}@apto.test`
 const aspEmail = `admin-asp.${stamp}@apto.test`
 const recEmail = `admin-rec.${stamp}@apto.test`

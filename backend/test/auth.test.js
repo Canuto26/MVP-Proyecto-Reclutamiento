@@ -9,7 +9,7 @@ import { FORGOT_MESSAGE, REGISTER_MESSAGE } from '../src/auth/auth.service.js'
 process.env.NODE_ENV = 'test'
 
 const stamp = Date.now()
-const password = 'ClaveAuth15'
+const password = 'Ruta!Nube#Solar9'
 const aspEmail = `asp.${stamp}@apto.test`
 const recEmail = `rec.${stamp}@apto.test`
 const resetEmail = `reset.${stamp}@apto.test`
@@ -209,7 +209,17 @@ test('POST /auth/register sin consentimiento o contraseña corta → 400', async
     body: { ...aspiranteBody(`short.${stamp}@apto.test`), password: 'corta' },
   })
   assert.equal(shortPass.status, 400)
-  assert.equal(shortPass.data.error.code, 'VALIDATION_ERROR')
+  assert.equal(shortPass.data.error.details[0].message, 'La contraseña debe tener al menos 8 caracteres.')
+
+  const plainPass = await request('/api/v1/auth/register', {
+    method: 'POST',
+    body: { ...aspiranteBody(`plain.${stamp}@apto.test`), password: 'Clave1234' },
+  })
+  assert.equal(plainPass.status, 400)
+  assert.equal(
+    plainPass.data.error.details[0].message,
+    'La contraseña debe incluir una minúscula, una mayúscula, un número y un símbolo.',
+  )
 })
 
 test('POST /auth/register correo duplicado → 409 EMAIL_EXISTS', async () => {
@@ -329,7 +339,7 @@ test('POST /auth/password/reset código válido → 200; inválido → 400', asy
 
   const ok = await request('/api/v1/auth/password/reset', {
     method: 'POST',
-    body: { email: resetEmail, code: forgot.data.resetCode, newPassword: 'NuevaClave15' },
+    body: { email: resetEmail, code: forgot.data.resetCode, newPassword: 'NuevaClave15!' },
   })
   assert.equal(ok.status, 200)
 
@@ -341,13 +351,13 @@ test('POST /auth/password/reset código válido → 200; inválido → 400', asy
 
   const loginNew = await request('/api/v1/auth/login', {
     method: 'POST',
-    body: { email: resetEmail, password: 'NuevaClave15' },
+    body: { email: resetEmail, password: 'NuevaClave15!' },
   })
   assert.equal(loginNew.status, 200)
 
   const reused = await request('/api/v1/auth/password/reset', {
     method: 'POST',
-    body: { email: resetEmail, code: forgot.data.resetCode, newPassword: 'OtraClave15' },
+    body: { email: resetEmail, code: forgot.data.resetCode, newPassword: 'OtraClave15!' },
   })
   assert.equal(reused.status, 400)
   assert.equal(reused.data.error.code, 'INVALID_RESET_TOKEN')
