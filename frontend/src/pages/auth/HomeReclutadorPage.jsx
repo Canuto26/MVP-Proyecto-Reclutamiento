@@ -26,10 +26,13 @@ export function HomeReclutadorPage() {
       <p className="screen-tag">A6 · Home reclutador</p>
       <h1>Cuenta lista</h1>
       <p className="muted">
-        Explora candidatos verificados con filtros por especialidad, disponibilidad y estado KYC.
+        Define qué busca la empresa y luego explora candidatos.
       </p>
       <div className="btn-group" style={{ marginTop: 'var(--space-5)' }}>
-        <Button variant="primary" to="/candidatos">
+        <Button variant="primary" to="/busqueda">
+          Definir búsqueda
+        </Button>
+        <Button variant="secondary" to="/candidatos">
           Explorar candidatos
         </Button>
         <Button variant="secondary" to="/intereses">

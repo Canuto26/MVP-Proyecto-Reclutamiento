@@ -32,3 +32,14 @@ export function cancelInterest(profileId) {
 export function listInterests() {
   return api('/api/v1/reclutador/intereses')
 }
+
+export function getSearch() {
+  return api('/api/v1/reclutador/busqueda')
+}
+
+export function saveSearch(body) {
+  return api('/api/v1/reclutador/busqueda', {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  })
+}

@@ -15,6 +15,7 @@ import { CandidateDetailPage } from './pages/dashboard/CandidateDetailPage.jsx'
 import { CandidateInterestPage } from './pages/dashboard/CandidateInterestPage.jsx'
 import { CandidatesPage } from './pages/dashboard/CandidatesPage.jsx'
 import { InterestsPage } from './pages/dashboard/InterestsPage.jsx'
+import { SearchPage } from './pages/dashboard/SearchPage.jsx'
 import { KycFallbackPage } from './pages/kyc/KycFallbackPage.jsx'
 import { KycResultPage } from './pages/kyc/KycResultPage.jsx'
 import { KycSourcesPage } from './pages/kyc/KycSourcesPage.jsx'
@@ -191,6 +192,14 @@ export default function App() {
           element={
             <RequireRole role="reclutador">
               <CompanyPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/busqueda"
+          element={
+            <RequireRole role="reclutador">
+              <SearchPage />
             </RequireRole>
           }
         />
