@@ -4,6 +4,7 @@ import { Shell } from '../../components/layout/Shell.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input, Select, Textarea } from '../../components/ui/Input.jsx'
+import { CompetencyOptionGroups } from '../../components/ui/CompetencyOptionGroups.jsx'
 import { SpecialtyOptionGroups } from '../../components/ui/SpecialtyOptionGroups.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
 import {
@@ -13,7 +14,6 @@ import {
 } from '../../lib/profile.js'
 import {
   AVAILABILITY_OPTIONS,
-  COMPETENCY_CATALOG,
   LEVEL_OPTIONS,
   levelLabel,
 } from '../../lib/profileLabels.js'
@@ -79,7 +79,7 @@ export function OnboardingPage() {
   async function handleAddSkill(event) {
     event.preventDefault()
     if (!form.name.trim()) {
-      setErrors({ name: 'Ingresa el nombre de la competencia.' })
+      setErrors({ name: 'Selecciona una competencia.' })
       return
     }
     setSaving(true)
@@ -239,18 +239,14 @@ export function OnboardingPage() {
               </div>
 
               <Field label="Nueva competencia" htmlFor="comp" error={errors.name}>
-                <Input
+                <Select
                   id="comp"
-                  list="catalogo"
-                  placeholder="Ej. PostgreSQL"
                   value={form.name}
                   onChange={(event) => update('name', event.target.value)}
-                />
-                <datalist id="catalogo">
-                  {COMPETENCY_CATALOG.map((item) => (
-                    <option key={item} value={item} />
-                  ))}
-                </datalist>
+                >
+                  <option value="">Selecciona</option>
+                  <CompetencyOptionGroups current={form.name} />
+                </Select>
               </Field>
               <Field label="Nivel" htmlFor="nivel">
                 <Select

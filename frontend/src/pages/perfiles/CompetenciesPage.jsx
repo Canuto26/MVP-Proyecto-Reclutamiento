@@ -2,10 +2,11 @@ import { useRef, useState } from 'react'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
-import { Input, Select } from '../../components/ui/Input.jsx'
+import { Select } from '../../components/ui/Input.jsx'
+import { CompetencyOptionGroups } from '../../components/ui/CompetencyOptionGroups.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
 import { createCompetency, deleteCompetency, fieldErrorsFromApi } from '../../lib/profile.js'
-import { COMPETENCY_CATALOG, LEVEL_OPTIONS, levelLabel } from '../../lib/profileLabels.js'
+import { LEVEL_OPTIONS, levelLabel } from '../../lib/profileLabels.js'
 
 export function CompetenciesPage() {
   const nameRef = useRef(null)
@@ -19,7 +20,7 @@ export function CompetenciesPage() {
   async function handleAdd(event) {
     event.preventDefault()
     if (!form.name.trim()) {
-      setErrors({ name: 'Ingresa el nombre de la competencia.' })
+      setErrors({ name: 'Selecciona una competencia.' })
       return
     }
     setSaving(true)
@@ -95,19 +96,15 @@ export function CompetenciesPage() {
 
         <form className="stack" style={{ maxWidth: 420 }} onSubmit={handleAdd} noValidate>
           <Field label="Nueva competencia" htmlFor="comp" error={errors.name}>
-            <Input
+            <Select
               ref={nameRef}
               id="comp"
-              list="catalogo"
-              placeholder="Ej. PostgreSQL"
               value={form.name}
               onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
-            />
-            <datalist id="catalogo">
-              {COMPETENCY_CATALOG.map((item) => (
-                <option key={item} value={item} />
-              ))}
-            </datalist>
+            >
+              <option value="">Selecciona</option>
+              <CompetencyOptionGroups current={form.name} />
+            </Select>
           </Field>
           <Field label="Nivel" htmlFor="nivel">
             <Select

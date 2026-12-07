@@ -5,12 +5,12 @@ import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Checkbox } from '../../components/ui/Checkbox.jsx'
 import { Field } from '../../components/ui/Field.jsx'
-import { Input, Select } from '../../components/ui/Input.jsx'
+import { Select } from '../../components/ui/Input.jsx'
+import { CompetencyOptionGroups } from '../../components/ui/CompetencyOptionGroups.jsx'
 import { SpecialtyOptionGroups } from '../../components/ui/SpecialtyOptionGroups.jsx'
 import { getSearch, saveSearch } from '../../lib/dashboard.js'
 import {
   AVAILABILITY_OPTIONS,
-  COMPETENCY_CATALOG,
   LEVEL_OPTIONS,
   WORK_MODALITY_OPTIONS,
   levelLabel,
@@ -69,7 +69,7 @@ export function SearchPage() {
   function addCompetency() {
     const name = form.draftName.trim()
     const nextErrors = {}
-    if (!name) nextErrors.draftName = 'Indica el nombre de la competencia.'
+    if (!name) nextErrors.draftName = 'Selecciona una competencia.'
     else if (form.competencies.some((item) => item.name.toLowerCase() === name.toLowerCase())) {
       nextErrors.draftName = 'Esa competencia ya está en la búsqueda.'
     } else if (form.competencies.length >= 15) {
@@ -200,33 +200,31 @@ export function SearchPage() {
               </span>
             ))}
           </div>
-          <Field label="Competencia" htmlFor="competencia" error={errors.draftName}>
-            <Input
-              id="competencia"
-              list="catalogo-busqueda"
-              placeholder="Ej. PostgreSQL"
-              value={form.draftName}
-              onChange={(event) => update('draftName', event.target.value)}
-            />
-            <datalist id="catalogo-busqueda">
-              {COMPETENCY_CATALOG.map((item) => (
-                <option key={item} value={item} />
-              ))}
-            </datalist>
-          </Field>
-          <Field label="Nivel" htmlFor="nivel">
-            <Select
-              id="nivel"
-              value={form.draftLevel}
-              onChange={(event) => update('draftLevel', event.target.value)}
-            >
-              {LEVEL_OPTIONS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <div className="field-grid field-grid--2">
+            <Field label="Competencia" htmlFor="competencia" error={errors.draftName}>
+              <Select
+                id="competencia"
+                value={form.draftName}
+                onChange={(event) => update('draftName', event.target.value)}
+              >
+                <option value="">Selecciona</option>
+                <CompetencyOptionGroups current={form.draftName} />
+              </Select>
+            </Field>
+            <Field label="Nivel" htmlFor="nivel">
+              <Select
+                id="nivel"
+                value={form.draftLevel}
+                onChange={(event) => update('draftLevel', event.target.value)}
+              >
+                {LEVEL_OPTIONS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
           <Button type="button" variant="secondary" onClick={addCompetency}>
             Agregar competencia
           </Button>
