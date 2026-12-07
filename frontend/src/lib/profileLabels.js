@@ -174,17 +174,81 @@ export const ORG_TYPE_OPTIONS = [
   { value: 'otro', label: 'Otro' },
 ]
 
-export const COMPETENCY_CATALOG = [
-  'JavaScript',
-  'TypeScript',
-  'Python',
-  'SQL',
-  'Git',
-  'Linux',
-  'React',
-  'Node.js',
-  'PostgreSQL',
+export const COMPETENCY_GROUPS = [
+  {
+    title: 'Lenguajes de programación',
+    items: ['Python', 'Java', 'C#', 'C++', 'JavaScript', 'TypeScript', 'PHP', 'Kotlin', 'Swift', 'Go', 'Rust'],
+  },
+  {
+    title: 'Desarrollo web — Frontend',
+    items: ['HTML5', 'CSS3', 'JavaScript', 'React', 'Angular', 'Vue.js', 'Bootstrap'],
+  },
+  {
+    title: 'Desarrollo web — Backend',
+    items: ['Node.js', 'Spring Boot', 'ASP.NET', 'Django', 'Laravel', 'Express.js', 'Flask'],
+  },
+  {
+    title: 'Bases de datos — Relacionales',
+    items: ['MySQL', 'PostgreSQL', 'SQL Server', 'Oracle Database'],
+  },
+  {
+    title: 'Bases de datos — NoSQL',
+    items: ['MongoDB', 'Cassandra', 'Redis', 'Firebase'],
+  },
+  {
+    title: 'Computación en la nube',
+    items: [
+      'Microsoft Azure',
+      'Amazon Web Services (AWS)',
+      'Google Cloud Platform (GCP)',
+      'Azure DevOps',
+      'Kubernetes',
+      'Docker',
+    ],
+  },
+  {
+    title: 'Ciberseguridad',
+    items: ['Kali Linux', 'Wireshark', 'Nmap', 'Metasploit', 'Burp Suite', 'Nessus', 'OpenVAS'],
+  },
+  {
+    title: 'Sistemas operativos y administración',
+    items: [
+      'Windows Server',
+      'Linux (Ubuntu, Debian, CentOS, Red Hat)',
+      'Active Directory',
+      'PowerShell',
+      'Bash/Shell Script',
+      'VMware',
+      'Hyper-V',
+    ],
+  },
+  {
+    title: 'Redes y telecomunicaciones',
+    items: ['Cisco Packet Tracer', 'Cisco IOS', 'Mikrotik', 'TCP/IP', 'DNS', 'DHCP', 'VPN', 'VLAN'],
+  },
+  {
+    title: 'Análisis de datos e inteligencia de negocio',
+    items: ['Excel avanzado', 'Power BI', 'Tableau', 'Pandas', 'NumPy', 'Apache Spark', 'Hadoop'],
+  },
+  {
+    title: 'Inteligencia artificial y Machine Learning',
+    items: ['TensorFlow', 'PyTorch', 'Scikit-learn', 'OpenAI API', 'Azure AI Services', 'LangChain'],
+  },
+  {
+    title: 'DevOps y automatización',
+    items: ['Git', 'GitHub', 'GitLab', 'Jenkins', 'Docker', 'Kubernetes', 'Ansible', 'Terraform'],
+  },
+  {
+    title: 'Gestión de proyectos',
+    items: ['Scrum', 'Kanban', 'Jira', 'Trello', 'Microsoft Project', 'Azure Boards'],
+  },
+  {
+    title: 'Pruebas de software',
+    items: ['Selenium', 'Postman', 'JUnit', 'NUnit', 'Cypress', 'SonarQube'],
+  },
 ]
+
+export const COMPETENCY_CATALOG = [...new Set(COMPETENCY_GROUPS.flatMap((group) => group.items))]
 
 export const ACADEMIC_LABELS = {
   estudiante: 'Estudiante',

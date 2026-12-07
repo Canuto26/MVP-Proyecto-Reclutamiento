@@ -11,6 +11,7 @@ import {
   registerInterest,
   cancelInterest,
 } from './dashboard.service.js'
+import { getSearch, saveSearch } from './search.service.js'
 import { cvContentDisposition, readCandidateCv } from '../profile/cv.service.js'
 
 export const dashboardRouter = Router()
@@ -54,6 +55,20 @@ dashboardRouter.get(
   '/aspirante/intereses',
   ...aspirante(async (req, res) => {
     res.json(await listAspirantInterests(req.user))
+  }),
+)
+
+dashboardRouter.get(
+  '/reclutador/busqueda',
+  ...reclutador(async (req, res) => {
+    res.json(await getSearch(req.user))
+  }),
+)
+
+dashboardRouter.put(
+  '/reclutador/busqueda',
+  ...reclutador(async (req, res) => {
+    res.json(await saveSearch(req.user, req.body))
   }),
 )
 
