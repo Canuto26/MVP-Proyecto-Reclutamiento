@@ -47,6 +47,18 @@
   width: min(var(--max-content), 100%);
 }
 
+.home-split {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 800px) {
+  .home-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
 .banner {
   padding: var(--space-4);
   border-radius: var(--radius-md);

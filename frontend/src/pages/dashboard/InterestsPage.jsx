@@ -73,8 +73,8 @@ export function InterestsPage() {
             <p className="screen-tag">H-01 · Intereses</p>
             <h1 style={{ marginBottom: '0.25rem' }}>Mis intereses</h1>
             <p className="dashboard-layout__count">
-              {items.length} registro{items.length === 1 ? '' : 's'} · nota interna no visible al
-              aspirante
+              {items.length} registro{items.length === 1 ? '' : 's'}. El aspirante ve la empresa y
+              el mensaje.
             </p>
           </div>
           <Button variant="secondary" to="/candidatos">
@@ -108,7 +108,7 @@ export function InterestsPage() {
                   </div>
                   <KycBadge status={item.candidate.kycStatus} />
                 </div>
-                {item.note ? <p className="hint">{item.note}</p> : <p className="hint">Sin nota</p>}
+                {item.note ? <p className="hint">{item.note}</p> : <p className="hint">Sin mensaje</p>}
                 {item.candidate.email ? (
                   <p className="hint">
                     <a href={`mailto:${item.candidate.email}`}>{item.candidate.email}</a>

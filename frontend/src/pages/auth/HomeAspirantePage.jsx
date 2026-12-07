@@ -5,14 +5,17 @@ import { Shell } from '../../components/layout/Shell.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { logoutAccount } from '../../lib/auth.js'
-import { isOpenKyc, isResolvedKyc, kycEntryPath, KYC_NONE } from '../../lib/kycLabels.js'
-import { getAspirantProfile } from '../../lib/profile.js'
+import { formatKycWhen, isOpenKyc, isResolvedKyc, kycEntryPath, KYC_NONE } from '../../lib/kycLabels.js'
+import { getAspirantProfile, listAspirantInterests } from '../../lib/profile.js'
 
 export function HomeAspirantePage() {
   const navigate = useNavigate()
   const [readyForKyc, setReadyForKyc] = useState(false)
   const [kycStatus, setKycStatus] = useState(KYC_NONE)
   const [loaded, setLoaded] = useState(false)
+  const [messages, setMessages] = useState([])
+  const [messagesError, setMessagesError] = useState('')
+  const [messagesLoading, setMessagesLoading] = useState(true)
 
   useEffect(() => {
     let cancelled = false
@@ -37,6 +40,23 @@ export function HomeAspirantePage() {
     }
   }, [])
 
+  useEffect(() => {
+    let cancelled = false
+    listAspirantInterests()
+      .then((payload) => {
+        if (!cancelled) setMessages(payload.items || [])
+      })
+      .catch((err) => {
+        if (!cancelled) setMessagesError(err.message || 'No se pudieron cargar los mensajes.')
+      })
+      .finally(() => {
+        if (!cancelled) setMessagesLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   async function handleLogout() {
     await logoutAccount()
     navigate('/login')
@@ -44,6 +64,7 @@ export function HomeAspirantePage() {
 
   return (
     <Shell
+      wide
       nav={
         <>
           <Badge>Aspirante</Badge>
@@ -54,6 +75,8 @@ export function HomeAspirantePage() {
         </>
       }
     >
+      <div className="home-split">
+      <div>
       <p className="screen-tag">A5 · Home aspirante</p>
       <h1>Cuenta creada</h1>
       <p className="muted">Siguiente paso: completa tu perfil profesional.</p>
@@ -98,6 +121,29 @@ export function HomeAspirantePage() {
         <Button variant="secondary" to="/perfil/editor">
           Ir al editor
         </Button>
+      </div>
+      </div>
+
+      <section aria-label="Mensajes de empresas">
+        <h2>Mensajes de empresas</h2>
+        <p className="muted">Aquí ves la empresa y el mensaje de cada interés registrado.</p>
+        {messagesLoading ? <p className="muted">Cargando mensajes…</p> : null}
+        {messagesError ? <p className="field__error">{messagesError}</p> : null}
+        {!messagesLoading && !messagesError && messages.length === 0 ? (
+          <p className="muted">Ninguna empresa ha registrado interés.</p>
+        ) : null}
+        {!messagesLoading && messages.length > 0 ? (
+          <div className="item-list">
+            {messages.map((item) => (
+              <article className="item" key={item.id}>
+                <p className="item__title">{item.companyName}</p>
+                <p className="item__meta">{formatKycWhen(item.createdAt)}</p>
+                <p className="item__body">{item.note || 'Sin mensaje.'}</p>
+              </article>
+            ))}
+          </div>
+        ) : null}
+      </section>
       </div>
     </Shell>
   )

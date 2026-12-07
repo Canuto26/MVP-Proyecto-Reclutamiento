@@ -65,12 +65,11 @@ export function CandidateInterestPage() {
         <p className="screen-tag">D3 · Interés</p>
         <h1 className="modal__title">Registrar interés en este candidato</h1>
         <p className="modal__lead muted">
-          Quedará trazabilidad para el piloto (fecha, reclutador, aspirante). La nota no es visible
-          al aspirante en el MVP. Al confirmar verás el correo de este perfil; no se publica en el
-          listado.
+          El aspirante verá el nombre de la empresa y este mensaje. Al confirmar verás el correo de
+          este perfil; no se publica en el listado.
         </p>
         <form onSubmit={handleSubmit}>
-          <Field label="Nota interna" htmlFor="nota" hint="Opcional">
+          <Field label="Mensaje para el aspirante" htmlFor="nota" hint="Opcional">
             <Textarea
               id="nota"
               rows={4}

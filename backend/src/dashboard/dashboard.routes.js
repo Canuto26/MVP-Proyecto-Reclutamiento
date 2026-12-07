@@ -6,6 +6,7 @@ import {
   ProfileError,
   getCandidate,
   listCandidates,
+  listAspirantInterests,
   listInterests,
   registerInterest,
   cancelInterest,
@@ -21,6 +22,20 @@ function handleDashboardError(error, res, next) {
   return next(error)
 }
 
+function aspirante(handler) {
+  return [
+    requireAuth,
+    requireRole('aspirante'),
+    async (req, res, next) => {
+      try {
+        await handler(req, res)
+      } catch (error) {
+        handleDashboardError(error, res, next)
+      }
+    },
+  ]
+}
+
 function reclutador(handler) {
   return [
     requireAuth,
@@ -34,6 +49,13 @@ function reclutador(handler) {
     },
   ]
 }
+
+dashboardRouter.get(
+  '/aspirante/intereses',
+  ...aspirante(async (req, res) => {
+    res.json(await listAspirantInterests(req.user))
+  }),
+)
 
 dashboardRouter.get(
   '/reclutador/candidatos',

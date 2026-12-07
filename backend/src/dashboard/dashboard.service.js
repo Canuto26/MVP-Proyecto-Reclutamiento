@@ -372,6 +372,31 @@ export async function cancelInterest(user, profileId) {
   }
 }
 
+export async function listAspirantInterests(user) {
+  const profile = await pool.query(`SELECT id FROM aspirant_profiles WHERE user_id = $1`, [user.id])
+  if (!profile.rows[0]) {
+    throw new ProfileError(404, 'PROFILE_NOT_FOUND', 'No se encontró el perfil.')
+  }
+
+  const result = await pool.query(
+    `SELECT i.id, i.note, i.created_at, r.company_name
+     FROM recruiter_interests i
+     JOIN recruiter_profiles r ON r.id = i.recruiter_profile_id
+     WHERE i.aspirant_profile_id = $1
+     ORDER BY i.created_at DESC, i.id DESC`,
+    [profile.rows[0].id],
+  )
+
+  return {
+    items: result.rows.map((row) => ({
+      id: row.id,
+      companyName: row.company_name,
+      note: row.note,
+      createdAt: row.created_at,
+    })),
+  }
+}
+
 export async function listInterests(user) {
   const recruiterProfileId = await requireRecruiterProfileId(user.id)
   const result = await pool.query(

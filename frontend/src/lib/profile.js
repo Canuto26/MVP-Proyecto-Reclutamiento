@@ -4,6 +4,10 @@ export function getAspirantProfile() {
   return api('/api/v1/aspirante/perfil')
 }
 
+export function listAspirantInterests() {
+  return api('/api/v1/aspirante/intereses')
+}
+
 export function patchAspirantProfile(body) {
   return api('/api/v1/aspirante/perfil', {
     method: 'PATCH',
