@@ -1,5 +1,5 @@
 import { pool } from '../db.js'
-import { getProfileKycStatus } from '../kyc/kyc.service.js'
+import { getProfileKycStatus, reopenKycAfterProfileChange } from '../kyc/kyc.service.js'
 import { computeCompleteness } from './completeness.js'
 import { portfolioFrameableFor } from './portfolioPreview.js'
 import { listChildren } from './children.service.js'
@@ -346,6 +346,7 @@ export async function patchAspirantProfile(user, body) {
     values,
   )
 
+  await reopenKycAfterProfileChange(user)
   return getAspirantProfile(user, { includePortfolioPreview: true })
 }
 

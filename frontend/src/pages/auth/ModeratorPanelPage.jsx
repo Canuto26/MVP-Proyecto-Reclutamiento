@@ -148,6 +148,18 @@ export function ModeratorPanelPage() {
     setVerdicts((current) => ({ ...current, [key]: value }))
   }
 
+  function setAll(value) {
+    setVerdicts({
+      enlaces: value,
+      experiencias: value,
+      certificaciones: value,
+      hoja: value,
+    })
+  }
+
+  const allApproved = Object.values(verdicts).every((value) => value === 'aprobado')
+  const allRejected = Object.values(verdicts).every((value) => value === 'no_aprobado')
+
   return (
     <Shell
       wide
@@ -301,6 +313,24 @@ export function ModeratorPanelPage() {
             placeholder="Comentario para el aspirante. Obligatorio si algún apartado queda no aprobado."
             onChange={(event) => setNote(event.target.value)}
           />
+          <div className="btn-group" style={{ marginTop: 'var(--space-4)' }}>
+            <Button
+              variant={allApproved ? 'primary' : 'secondary'}
+              aria-pressed={allApproved}
+              disabled={busy}
+              onClick={() => setAll('aprobado')}
+            >
+              Aprobar todo
+            </Button>
+            <Button
+              variant={allRejected ? 'primary' : 'secondary'}
+              aria-pressed={allRejected}
+              disabled={busy}
+              onClick={() => setAll('no_aprobado')}
+            >
+              No aprobar todo
+            </Button>
+          </div>
           <div className="status-panel" style={{ marginTop: 'var(--space-3)' }}>
             <p className="hint">Así lo verá el aspirante</p>
             <p style={{ whiteSpace: 'pre-line', marginTop: 'var(--space-2)' }}>

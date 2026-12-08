@@ -477,4 +477,76 @@ describe('API KYC', { concurrency: false }, () => {
     assert.equal(created.data.verification.consultation.linkedin, 'ok')
     assert.equal(created.data.verification.consultation.github, 'not_requested')
   })
+
+  test('guardar un apartado vuelve a solicitar la verificación', async () => {
+    const email = `asp.reopen.${stamp}@apto.test`
+    createdEmails.push(email)
+    const registered = await request('/api/v1/auth/register', {
+      method: 'POST',
+      body: {
+        email,
+        password,
+        role: 'aspirante',
+        consentAccepted: true,
+        aspirante: {
+          fullName: 'Nora Reapertura',
+          academicStatus: 'estudiante',
+          program: 'Ingeniería de Sistemas — Ubaté',
+        },
+      },
+    })
+    const token = await confirmRegistration(registered)
+    await makeReadyForKyc(token)
+
+    const before = await request('/api/v1/aspirante/perfil', {
+      method: 'PATCH',
+      token,
+      body: { headline: 'Perfil todavía sin solicitud' },
+    })
+    assert.equal(before.status, 200, JSON.stringify(before.data))
+    assert.equal(before.data.kycStatus, 'no_solicitado')
+
+    const profileId = before.data.profile.id
+    await pool.query(
+      `INSERT INTO kyc_verifications (aspirant_profile_id, status, source, resolved_at)
+       VALUES ($1, 'verificado', 'interna', NOW())`,
+      [profileId],
+    )
+
+    const edited = await request('/api/v1/aspirante/perfil', {
+      method: 'PATCH',
+      token,
+      body: { headline: 'Perfil corregido después de verificado' },
+    })
+    assert.equal(edited.status, 200, JSON.stringify(edited.data))
+    assert.equal(edited.data.kycStatus, 'en_revision_interna')
+
+    const history = await request('/api/v1/aspirante/kyc?history=true', { token })
+    assert.equal(history.data.kycStatus, 'en_revision_interna')
+    assert.equal(history.data.history.length, 2)
+    const openId = history.data.verification.id
+    assert.notEqual(openId, history.data.history[1].id)
+
+    const experienceId = edited.data.experiences[0].id
+    const experience = await request(`/api/v1/aspirante/experiencias/${experienceId}`, {
+      method: 'PATCH',
+      token,
+      body: { description: 'Se actualizó la descripción de la práctica.' },
+    })
+    assert.equal(experience.status, 200, JSON.stringify(experience.data))
+    assert.equal(experience.data.kycStatus, 'en_revision_interna')
+
+    const certification = await request('/api/v1/aspirante/certificaciones', {
+      method: 'POST',
+      token,
+      body: { name: 'Redes', issuer: 'Cisco', yearEarned: 2024 },
+    })
+    assert.equal(certification.status, 201, JSON.stringify(certification.data))
+    assert.equal(certification.data.kycStatus, 'en_revision_interna')
+
+    const stillOpen = await request('/api/v1/aspirante/kyc', { token })
+    assert.equal(stillOpen.data.verification.id, openId)
+    assert.equal(stillOpen.data.verification.status, 'en_revision_interna')
+    assert.equal(stillOpen.data.verification.resolvedAt, null)
+  })
 })

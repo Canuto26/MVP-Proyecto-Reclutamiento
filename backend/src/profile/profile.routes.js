@@ -3,6 +3,7 @@ import multer from 'multer'
 import { sendError } from '../http.js'
 import { requireAuth } from '../auth/requireAuth.js'
 import { requireRole } from '../auth/requireRole.js'
+import { reopenKycAfterProfileChange } from '../kyc/kyc.service.js'
 import { CV_MAX_BYTES, cvContentDisposition, readAspirantCv, saveAspirantCv } from './cv.service.js'
 import { fieldError } from './errors.js'
 import {
@@ -48,6 +49,12 @@ function aspirante(handler) {
       }
     },
   ]
+}
+
+async function reviewed(user, payload) {
+  const review = await reopenKycAfterProfileChange(user)
+  if (!payload || !review) return payload
+  return { ...payload, kycStatus: review.kycStatus }
 }
 
 function reclutador(handler) {
@@ -101,7 +108,7 @@ profileRouter.post('/aspirante/perfil/hoja-de-vida', requireAuth, requireRole('a
   })
 }, async (req, res, next) => {
   try {
-    res.status(201).json(await saveAspirantCv(req.user, req.file))
+    res.status(201).json(await reviewed(req.user, await saveAspirantCv(req.user, req.file)))
   } catch (error) {
     handleProfileError(error, res, next)
   }
@@ -124,14 +131,14 @@ profileRouter.get(
 profileRouter.post(
   '/aspirante/competencias',
   ...aspirante(async (req, res) => {
-    res.status(201).json(await createCompetency(req.user, req.body))
+    res.status(201).json(await reviewed(req.user, await createCompetency(req.user, req.body)))
   }),
 )
 
 profileRouter.patch(
   '/aspirante/competencias/:id',
   ...aspirante(async (req, res) => {
-    res.json(await patchCompetency(req.user, req.params.id, req.body))
+    res.json(await reviewed(req.user, await patchCompetency(req.user, req.params.id, req.body)))
   }),
 )
 
@@ -139,6 +146,7 @@ profileRouter.delete(
   '/aspirante/competencias/:id',
   ...aspirante(async (req, res) => {
     await deleteCompetency(req.user, req.params.id)
+    await reopenKycAfterProfileChange(req.user)
     res.status(204).end()
   }),
 )
@@ -153,14 +161,14 @@ profileRouter.get(
 profileRouter.post(
   '/aspirante/experiencias',
   ...aspirante(async (req, res) => {
-    res.status(201).json(await createExperience(req.user, req.body))
+    res.status(201).json(await reviewed(req.user, await createExperience(req.user, req.body)))
   }),
 )
 
 profileRouter.patch(
   '/aspirante/experiencias/:id',
   ...aspirante(async (req, res) => {
-    res.json(await patchExperience(req.user, req.params.id, req.body))
+    res.json(await reviewed(req.user, await patchExperience(req.user, req.params.id, req.body)))
   }),
 )
 
@@ -168,6 +176,7 @@ profileRouter.delete(
   '/aspirante/experiencias/:id',
   ...aspirante(async (req, res) => {
     await deleteExperience(req.user, req.params.id)
+    await reopenKycAfterProfileChange(req.user)
     res.status(204).end()
   }),
 )
@@ -182,14 +191,14 @@ profileRouter.get(
 profileRouter.post(
   '/aspirante/certificaciones',
   ...aspirante(async (req, res) => {
-    res.status(201).json(await createCertification(req.user, req.body))
+    res.status(201).json(await reviewed(req.user, await createCertification(req.user, req.body)))
   }),
 )
 
 profileRouter.patch(
   '/aspirante/certificaciones/:id',
   ...aspirante(async (req, res) => {
-    res.json(await patchCertification(req.user, req.params.id, req.body))
+    res.json(await reviewed(req.user, await patchCertification(req.user, req.params.id, req.body)))
   }),
 )
 
@@ -197,6 +206,7 @@ profileRouter.delete(
   '/aspirante/certificaciones/:id',
   ...aspirante(async (req, res) => {
     await deleteCertification(req.user, req.params.id)
+    await reopenKycAfterProfileChange(req.user)
     res.status(204).end()
   }),
 )

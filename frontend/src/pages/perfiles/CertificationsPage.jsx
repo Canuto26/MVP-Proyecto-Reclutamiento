@@ -10,6 +10,7 @@ import {
   fieldErrorsFromApi,
   updateCertification,
 } from '../../lib/profile.js'
+import { KYC_NONE } from '../../lib/kycLabels.js'
 
 const EMPTY = {
   name: '',
@@ -110,6 +111,11 @@ export function CertificationsPage() {
         <p className="screen-tag">P5 · Certificaciones</p>
         <h1>Certificaciones / evidencias</h1>
         <p className="muted">Prioriza URL de evidencia (Credly, Drive, PDF).</p>
+        {data?.kycStatus && data.kycStatus !== KYC_NONE ? (
+          <p className="hint">
+            Al guardar un cambio, se solicita otra vez la verificación y el perfil vuelve a revisión.
+          </p>
+        ) : null}
 
         {items.length === 0 ? (
           <div className="empty-state" style={{ margin: 'var(--space-5) 0' }}>

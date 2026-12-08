@@ -14,6 +14,7 @@ const UUID_RE =
 
 const OPEN_STATUSES = ['pendiente', 'en_revision_interna']
 const CORRECTION_STATUS = 'requiere_correccion'
+const REPLACE_ON_CHANGE = ['pendiente', 'en_revision_interna', 'requiere_correccion']
 
 const INCOMPLETE_HINTS = [
   ['hasHeadline', 'headline', 'Completa el resumen profesional.'],
@@ -347,6 +348,82 @@ export async function requestKyc(user, rawBody) {
       )
     }
     throw error
+  }
+}
+
+export async function reopenKycAfterProfileChange(user) {
+  const row = await getAspirantRow(user.id)
+  const latest = await getLatestKycForProfile(row.id)
+  if (!latest) return null
+
+  const children = await listChildren(row.id)
+  const completeness = computeCompleteness({
+    headline: row.headline,
+    primarySpecialty: row.primary_specialty,
+    availabilityStatus: row.availability_status,
+    competencyCount: children.competencies.length,
+    experienceCount: children.experiences.length,
+    certificationCount: children.certifications.length,
+  })
+  const intent = resolveIntent({
+    preferInternal: false,
+    sources: [],
+    profile: row,
+  })
+  const decided = await consultAndDecide(intent, row)
+  const resolved = await reviewForm(
+    {
+      readyForKyc: completeness.readyForKyc,
+      flags: completeness.flags,
+      linkedinUrl: row.linkedin_url,
+      githubUrl: row.github_url,
+      portfolioUrl: row.portfolio_url,
+      cvState: await inspectStoredCv(row),
+    },
+    children,
+    decided,
+  )
+
+  const returning =
+    'id, status, source, rejection_reason, requested_at, resolved_at, result_payload'
+  const values = [
+    resolved.status,
+    resolved.source,
+    resolved.rejectionReason,
+    JSON.stringify(resolved.payload),
+  ]
+
+  if (REPLACE_ON_CHANGE.includes(latest.status)) {
+    const updated = await pool.query(
+      `UPDATE kyc_verifications
+       SET status = $2,
+           source = $3,
+           rejection_reason = $4,
+           requested_at = NOW(),
+           resolved_at = NULL,
+           reviewer_user_id = NULL,
+           reviewed_at = NULL,
+           result_payload = $5::jsonb
+       WHERE id = $1
+       RETURNING ${returning}`,
+      [latest.id, ...values],
+    )
+    return {
+      verification: mapVerification(updated.rows[0]),
+      kycStatus: updated.rows[0].status,
+    }
+  }
+
+  const inserted = await pool.query(
+    `INSERT INTO kyc_verifications
+       (aspirant_profile_id, status, source, rejection_reason, resolved_at, result_payload)
+     VALUES ($1, $2, $3, $4, NULL, $5::jsonb)
+     RETURNING ${returning}`,
+    [row.id, ...values],
+  )
+  return {
+    verification: mapVerification(inserted.rows[0]),
+    kycStatus: inserted.rows[0].status,
   }
 }
 

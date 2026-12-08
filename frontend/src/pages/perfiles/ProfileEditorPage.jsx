@@ -171,6 +171,7 @@ export function ProfileEditorPage() {
       setData((current) => ({
         ...current,
         profile: { ...current.profile, cv: result.cv },
+        kycStatus: result.kycStatus || current.kycStatus,
       }))
       setCvFile(null)
       setCvInputKey((current) => current + 1)
@@ -208,6 +209,11 @@ export function ProfileEditorPage() {
             <p className="muted" style={{ margin: 0 }}>
               Puedes seguir editando cuando quieras.
             </p>
+            {kycStatus !== KYC_NONE ? (
+              <p className="hint" style={{ margin: 'var(--space-2) 0 0' }}>
+                Al guardar un cambio, se solicita otra vez la verificación y el perfil vuelve a revisión.
+              </p>
+            ) : null}
           </div>
           <div className="btn-group">
             <Button variant="secondary" to="/perfil/vista-previa">

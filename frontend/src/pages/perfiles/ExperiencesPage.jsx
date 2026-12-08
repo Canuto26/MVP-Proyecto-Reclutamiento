@@ -10,6 +10,7 @@ import {
   fieldErrorsFromApi,
   updateExperience,
 } from '../../lib/profile.js'
+import { KYC_NONE } from '../../lib/kycLabels.js'
 import { dateFromMonth, formatMonthRange, monthFromDate } from '../../lib/profileLabels.js'
 
 const EMPTY = {
@@ -114,6 +115,11 @@ export function ExperiencesPage() {
         <p className="screen-tag">P4 · Experiencia</p>
         <h1>Experiencia</h1>
         <p className="muted">Prácticas, proyectos académicos o empleos relevantes.</p>
+        {data?.kycStatus && data.kycStatus !== KYC_NONE ? (
+          <p className="hint">
+            Al guardar un cambio, se solicita otra vez la verificación y el perfil vuelve a revisión.
+          </p>
+        ) : null}
 
         {items.length === 0 ? (
           <div className="empty-state" style={{ margin: 'var(--space-5) 0' }}>

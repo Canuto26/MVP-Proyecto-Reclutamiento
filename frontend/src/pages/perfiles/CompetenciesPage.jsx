@@ -6,6 +6,7 @@ import { Select } from '../../components/ui/Input.jsx'
 import { CompetencyOptionGroups } from '../../components/ui/CompetencyOptionGroups.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
 import { createCompetency, deleteCompetency, fieldErrorsFromApi } from '../../lib/profile.js'
+import { KYC_NONE } from '../../lib/kycLabels.js'
 import { LEVEL_OPTIONS, levelLabel } from '../../lib/profileLabels.js'
 
 export function CompetenciesPage() {
@@ -69,6 +70,11 @@ export function CompetenciesPage() {
         <p className="screen-tag">P3 · Competencias</p>
         <h1>Competencias técnicas</h1>
         <p className="muted">Nombre + nivel. Máx. 15 en el MVP.</p>
+        {data?.kycStatus && data.kycStatus !== KYC_NONE ? (
+          <p className="hint">
+            Al guardar un cambio, se solicita otra vez la verificación y el perfil vuelve a revisión.
+          </p>
+        ) : null}
 
         <div className="chip-row" style={{ margin: 'var(--space-5) 0' }}>
           {items.map((item) => (
