@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { KycBadge } from '../../components/kyc/KycBadge.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
@@ -205,6 +205,12 @@ export function CandidatesPage() {
         {loading ? <p className="muted">Cargando…</p> : null}
         {error ? <p className="field__error">{error}</p> : null}
 
+        {!loading && !error && items.length > 0 && !items[0].compatibility ? (
+          <p className="hint">
+            Define la búsqueda para ver el índice. <Link to="/busqueda">Definir búsqueda</Link>
+          </p>
+        ) : null}
+
         {!loading && !error && items.length === 0 ? (
           <div className="empty-state">
             <h2 className="empty-state__title">Sin resultados</h2>
@@ -230,7 +236,9 @@ export function CandidatesPage() {
                     </p>
                   </div>
                   <KycBadge status={item.kycStatus} />
-                  <span className="hint">Índice {item.compatibility?.score ?? 0}/100</span>
+                  <span className="hint">
+                    {item.compatibility ? `Índice ${item.compatibility.score}/100` : 'Sin índice'}
+                  </span>
                 </div>
                 {item.skills?.length > 0 ? (
                   <div className="chip-row">

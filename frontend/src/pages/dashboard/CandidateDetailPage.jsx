@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { PortfolioFrame } from '../../components/profile/PortfolioFrame.jsx'
 import { KycBadge } from '../../components/kyc/KycBadge.jsx'
@@ -16,12 +16,11 @@ import {
 } from '../../lib/profileLabels.js'
 
 const COMPATIBILITY_LABELS = [
-  ['specialty', 'Especialidad', 30],
-  ['competencies', 'Competencias', 25],
-  ['modality', 'Modalidad', 15],
-  ['availability', 'Disponibilidad', 10],
+  ['competencies', 'Competencias', 35],
+  ['experience', 'Experiencia', 20],
+  ['certifications', 'Certificaciones', 20],
+  ['formation', 'Formación', 10],
   ['verification', 'Verificación', 15],
-  ['completeness', 'Completitud', 5],
 ]
 
 export function CandidateDetailPage() {
@@ -115,20 +114,28 @@ export function CandidateDetailPage() {
           {verifiedLine ? <p className="hint">{verifiedLine}</p> : null}
 
           <h3>Índice de compatibilidad</h3>
-          <p style={{ marginTop: 0 }}>
-            <strong>{candidate?.compatibility?.score ?? 0}/100</strong>
-          </p>
-          <ul className="checklist">
-            {COMPATIBILITY_LABELS.map(([key, label, max]) => (
-              <li key={key}>
-                <span>{label}</span>
-                <span>
-                  {candidate?.compatibility?.parts?.[key] ?? 0}/{max}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="hint">Apoya la preselección con los datos del perfil.</p>
+          {candidate?.compatibility ? (
+            <>
+              <p style={{ marginTop: 0 }}>
+                <strong>{candidate.compatibility.score}/100</strong>
+              </p>
+              <ul className="checklist">
+                {COMPATIBILITY_LABELS.map(([key, label, max]) => (
+                  <li key={key}>
+                    <span>{label}</span>
+                    <span>
+                      {candidate.compatibility.parts?.[key] ?? 0}/{max}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="hint">Compara esta ficha con la búsqueda del reclutador.</p>
+            </>
+          ) : (
+            <p className="hint">
+              Define la búsqueda para ver el índice. <Link to="/busqueda">Definir búsqueda</Link>
+            </p>
+          )}
 
           <h3>Competencias</h3>
           {candidate?.competencies?.length > 0 ? (

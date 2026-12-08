@@ -75,7 +75,7 @@ dashboardRouter.put(
 dashboardRouter.get(
   '/reclutador/candidatos',
   ...reclutador(async (req, res) => {
-    res.json(await listCandidates(req.query))
+    res.json(await listCandidates(req.user, req.query))
   }),
 )
 

@@ -275,6 +275,24 @@ before(async () => {
     availability: 'disponible',
     kyc: 'en_revision_interna',
   })
+
+  const search = await request('/api/v1/reclutador/busqueda', {
+    method: 'PUT',
+    token: recToken,
+    body: {
+      specialty: 'Desarrollo web',
+      workModality: 'remoto',
+      availabilityStatus: 'disponible',
+      requiresExperience: true,
+      requiresCertification: false,
+      competencies: [
+        { name: 'React', level: 'intermedio' },
+        { name: 'Node.js', level: 'basico' },
+        { name: 'Linux', level: 'basico' },
+      ],
+    },
+  })
+  assert.equal(search.status, 200, JSON.stringify(search.data))
 })
 
 after(async () => {
@@ -317,7 +335,7 @@ describe('API listado candidatos', { concurrency: false }, () => {
     assert.equal(ana.kycSource, 'github')
     assert.deepEqual(ana.skills, ['React', 'Node.js'])
     assert.equal(ana.email, undefined)
-    assert.equal(ana.compatibility.score, 100)
+    assert.equal(ana.compatibility.score, 88)
     assert.equal(ana.resultPayload, undefined)
     assert.equal(ana.userId, undefined)
 
@@ -328,7 +346,7 @@ describe('API listado candidatos', { concurrency: false }, () => {
   })
 
   test('orden: índice de compatibilidad de mayor a menor', async () => {
-    const result = await request('/api/v1/reclutador/candidatos?page=1&limit=50', {
+    const result = await request('/api/v1/reclutador/candidatos?q=Dashboard&page=1&limit=50', {
       token: recToken,
     })
     assert.equal(result.status, 200)
@@ -346,12 +364,45 @@ describe('API listado candidatos', { concurrency: false }, () => {
     const diegoPos = indexOfId(items, diegoId)
     const giselaPos = indexOfId(items, giselaId)
     assert.ok(anaPos >= 0 && brunoPos >= 0 && elenaPos >= 0 && diegoPos >= 0)
-    assert.equal(items[anaPos].compatibility.score, 100)
-    assert.equal(items[brunoPos].compatibility.score, 100)
-    assert.ok(anaPos < brunoPos, 'empate en 100: el nombre ordena')
-    assert.ok(elenaPos < diegoPos, '59 antes que 43')
-    assert.ok(franPos < diegoPos, '44 antes que 43')
-    assert.ok(diegoPos < giselaPos, 'empate en 43: el nombre ordena')
+    assert.equal(items[anaPos].compatibility.score, 88)
+    assert.equal(items[brunoPos].compatibility.score, 67)
+    assert.ok(anaPos < brunoPos)
+    assert.equal(items[elenaPos].compatibility.score, 40)
+    assert.equal(items[franPos].compatibility.score, 40)
+    assert.ok(elenaPos < franPos, 'empate en 40: el nombre ordena')
+    assert.ok(franPos < diegoPos)
+    assert.equal(items[diegoPos].compatibility.score, 30)
+    assert.ok(diegoPos < giselaPos)
+  })
+
+  test('sin búsqueda el índice queda vacío y el listado ordena por nombre', async () => {
+    const email = `rec.sinbusqueda.${stamp}@apto.test`
+    createdEmails.push(email)
+    const registered = await request('/api/v1/auth/register', {
+      method: 'POST',
+      body: {
+        email,
+        password,
+        role: 'reclutador',
+        consentAccepted: true,
+        reclutador: {
+          contactName: 'Nora Sin Busqueda',
+          companyName: 'Sin Busqueda SAS',
+          contactRole: 'Talento',
+        },
+      },
+    })
+    const token = await confirmRegistration(registered)
+    const list = await request('/api/v1/reclutador/candidatos?q=Dashboard&limit=50', { token })
+    assert.equal(list.status, 200, JSON.stringify(list.data))
+    assert.ok(list.data.items.length >= 2)
+    assert.ok(list.data.items.every((item) => item.compatibility === null))
+    for (let i = 1; i < list.data.items.length; i += 1) {
+      assert.ok(list.data.items[i - 1].fullName.localeCompare(list.data.items[i].fullName) <= 0)
+    }
+    const ficha = await request(`/api/v1/reclutador/candidatos/${anaId}`, { token })
+    assert.equal(ficha.status, 200)
+    assert.equal(ficha.data.compatibility, null)
   })
 
   test('paginación page/limit; query inválida → 400', async () => {
@@ -533,14 +584,13 @@ describe('API listado candidatos', { concurrency: false }, () => {
     assert.ok(ficha.data.competencies.some((item) => item.name === 'React'))
     assert.ok(ficha.data.experiences.length >= 1)
     assert.equal(ficha.data.email, undefined)
-    assert.equal(ficha.data.compatibility.score, 100)
+    assert.equal(ficha.data.compatibility.score, 88)
     assert.deepEqual(ficha.data.compatibility.parts, {
-      specialty: 30,
-      competencies: 25,
-      modality: 15,
-      availability: 10,
+      competencies: 23,
+      experience: 20,
+      certifications: 20,
+      formation: 10,
       verification: 15,
-      completeness: 5,
     })
     assert.equal(ficha.data.resultPayload, undefined)
 

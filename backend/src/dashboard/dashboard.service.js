@@ -5,8 +5,8 @@ import { ProfileError, fieldError, requireJsonObject } from '../profile/errors.j
 import { PROFILE_KYC_NONE } from '../kyc/kycStatus.js'
 import { likeContains, parseListQuery } from './dashboard.query.js'
 import { compatibilityIndex } from './compatibility.js'
+import { getSearch } from './search.service.js'
 import { portfolioFrameableFor } from '../profile/portfolioPreview.js'
-import { computeCompleteness } from '../profile/completeness.js'
 
 export { ProfileError }
 export {
@@ -20,7 +20,8 @@ export {
   parseListQuery,
 } from './dashboard.query.js'
 
-function mapCandidate(row) {
+function mapCandidate(row, search) {
+  const skills = Array.isArray(row.skills) ? row.skills : []
   return {
     id: row.id,
     fullName: row.full_name,
@@ -29,30 +30,80 @@ function mapCandidate(row) {
     availabilityStatus: row.availability_status,
     kycStatus: row.kyc_status || PROFILE_KYC_NONE,
     kycSource: row.kyc_source ?? null,
-    skills: Array.isArray(row.skills) ? row.skills : [],
+    skills,
     workModality: row.work_modality,
-    compatibility: compatibilityFromRow(row),
+    compatibility: compatibilityIndex({
+      search,
+      profile: {
+        primarySpecialty: row.primary_specialty,
+        competencyNames: skills,
+        experienceCount: row.exp_count,
+        certificationCount: row.cert_count,
+        kycStatus: row.kyc_status,
+      },
+    }),
   }
 }
 
-function compatibilityFromRow(row) {
-  const skills = Array.isArray(row.skills) ? row.skills : []
-  const completeness = computeCompleteness({
-    headline: row.headline,
-    primarySpecialty: row.primary_specialty,
-    availabilityStatus: row.availability_status,
-    competencyCount: skills.length,
-    experienceCount: row.exp_count,
-    certificationCount: row.cert_count,
-  })
-  return compatibilityIndex({
-    primarySpecialty: row.primary_specialty,
-    competencyCount: skills.length,
-    workModality: row.work_modality,
-    availabilityStatus: row.availability_status,
-    kycStatus: row.kyc_status,
-    completenessPct: completeness.completenessPct,
-  })
+function compatibilityOrder(search, paramOffset) {
+  if (!search) {
+    return { sql: 'p.full_name ASC, p.id ASC', params: [] }
+  }
+
+  const names = Array.isArray(search.competencies)
+    ? search.competencies.map((item) => item.name).filter(Boolean)
+    : []
+  const params = [search.specialty, Boolean(search.requiresExperience), Boolean(search.requiresCertification)]
+  const specialtySql = `$${paramOffset + 1}::text`
+  const experienceSql = `$${paramOffset + 2}::boolean`
+  const certificationSql = `$${paramOffset + 3}::boolean`
+  let namesSql = 'ARRAY[]::varchar[]'
+  if (names.length > 0) {
+    params.push(names)
+    namesSql = `$${paramOffset + params.length}::varchar[]`
+  }
+
+  const requestedSql = `
+    SELECT DISTINCT LOWER(btrim(requested_name)) AS name
+    FROM unnest(${namesSql}) AS requested(requested_name)
+    WHERE btrim(requested_name) <> ''
+  `
+
+  return {
+    params,
+    sql: `(
+      CASE
+        WHEN (SELECT COUNT(*) FROM (${requestedSql}) requested) = 0 THEN 0
+        ELSE ROUND(
+          35.0 * (
+            SELECT COUNT(*)::numeric
+            FROM (${requestedSql}) requested
+            WHERE EXISTS (
+              SELECT 1
+              FROM unnest(COALESCE(s.skills, ARRAY[]::varchar[])) AS have(skill_name)
+              WHERE LOWER(btrim(have.skill_name)) = requested.name
+            )
+          )
+          / (SELECT COUNT(*) FROM (${requestedSql}) requested)
+        )::int
+      END
+      + CASE
+          WHEN ${experienceSql} IS FALSE OR COALESCE(e.exp_count, 0) >= 1 THEN 20
+          ELSE 0
+        END
+      + CASE
+          WHEN ${certificationSql} IS FALSE OR COALESCE(cert.cert_count, 0) >= 1 THEN 20
+          ELSE 0
+        END
+      + CASE
+          WHEN btrim(${specialtySql}) <> ''
+           AND LOWER(btrim(COALESCE(p.primary_specialty, ''))) = LOWER(btrim(${specialtySql}))
+          THEN 10
+          ELSE 0
+        END
+      + CASE WHEN k.status = 'verificado' THEN 15 ELSE 0 END
+    ) DESC, p.full_name ASC, p.id ASC`,
+  }
 }
 
 const FROM_SQL = `
@@ -158,10 +209,12 @@ function buildFilterClause(filters) {
   }
 }
 
-export async function listCandidates(query) {
+export async function listCandidates(user, query) {
   const filters = parseListQuery(query)
   const { params, whereSql } = buildFilterClause(filters)
   const noneSql = `'${PROFILE_KYC_NONE}'`
+  const { search } = await getSearch(user)
+  const order = compatibilityOrder(search, params.length)
 
   const countResult = await pool.query(
     `${WITH_SQL} SELECT COUNT(*)::int AS total ${FROM_SQL} ${whereSql}`,
@@ -169,9 +222,9 @@ export async function listCandidates(query) {
   )
   const total = countResult.rows[0].total
 
-  const listParams = [...params, filters.limit, filters.offset]
-  const limitParam = `$${listParams.length - 1}`
-  const offsetParam = `$${listParams.length}`
+  const listParams = [...params, ...order.params, filters.limit, filters.offset]
+  const limitParam = `$${params.length + order.params.length + 1}`
+  const offsetParam = `$${params.length + order.params.length + 2}`
 
   const listResult = await pool.query(
     `${WITH_SQL}
@@ -189,29 +242,13 @@ export async function listCandidates(query) {
        COALESCE(s.skills, ARRAY[]::varchar[]) AS skills
      ${FROM_SQL}
      ${whereSql}
-     ORDER BY
-       (
-         CASE WHEN btrim(COALESCE(p.primary_specialty, '')) <> '' THEN 30 ELSE 0 END
-         + CASE WHEN COALESCE(cardinality(s.skills), 0) >= 1 THEN 25 ELSE 0 END
-         + CASE WHEN p.work_modality IN ('remoto', 'hibrido', 'presencial') THEN 15 ELSE 0 END
-         + CASE WHEN p.availability_status IN ('disponible', 'abierto', 'no_disponible') THEN 10 ELSE 0 END
-         + CASE WHEN COALESCE(k.status, ${noneSql}) = 'verificado' THEN 15 ELSE 0 END
-         + (
-           CASE WHEN btrim(COALESCE(p.headline, '')) <> '' THEN 1 ELSE 0 END
-           + CASE WHEN btrim(COALESCE(p.primary_specialty, '')) <> '' THEN 1 ELSE 0 END
-           + CASE WHEN p.availability_status IS NOT NULL THEN 1 ELSE 0 END
-           + CASE WHEN COALESCE(cardinality(s.skills), 0) >= 1 THEN 1 ELSE 0 END
-           + CASE WHEN COALESCE(e.exp_count, 0) >= 1 OR COALESCE(cert.cert_count, 0) >= 1 THEN 1 ELSE 0 END
-         )
-       ) DESC,
-       p.full_name ASC,
-       p.id ASC
+     ORDER BY ${order.sql}
      LIMIT ${limitParam} OFFSET ${offsetParam}`,
     listParams,
   )
 
   return {
-    items: listResult.rows.map(mapCandidate),
+    items: listResult.rows.map((row) => mapCandidate(row, search)),
     page: filters.page,
     limit: filters.limit,
     total,
@@ -260,10 +297,11 @@ export async function getCandidate(user, profileId) {
   }
 
   const recruiterProfileId = await requireRecruiterProfileId(user.id)
-  const [children, latest, email] = await Promise.all([
+  const [children, latest, email, savedSearch] = await Promise.all([
     listChildren(id),
     getLatestKycForProfile(id),
     contactEmailIfInterested(recruiterProfileId, id),
+    getSearch(user),
   ])
 
   const payload = {
@@ -286,19 +324,14 @@ export async function getCandidate(user, profileId) {
     experiences: children.experiences,
     certifications: children.certifications,
     compatibility: compatibilityIndex({
-      primarySpecialty: row.primary_specialty,
-      competencyCount: children.competencies.length,
-      workModality: row.work_modality,
-      availabilityStatus: row.availability_status,
-      kycStatus: kycStatusFromLatest(latest),
-      completenessPct: computeCompleteness({
-        headline: row.headline,
+      search: savedSearch.search,
+      profile: {
         primarySpecialty: row.primary_specialty,
-        availabilityStatus: row.availability_status,
-        competencyCount: children.competencies.length,
+        competencyNames: children.competencies.map((item) => item.name),
         experienceCount: children.experiences.length,
         certificationCount: children.certifications.length,
-      }).completenessPct,
+        kycStatus: kycStatusFromLatest(latest),
+      },
     }),
   }
   if (row.portfolio_url) {

@@ -1,37 +1,54 @@
-const MODALITIES = ['remoto', 'hibrido', 'presencial']
-const AVAILABILITY = ['disponible', 'abierto', 'no_disponible']
-
 export const COMPATIBILITY_MAX = {
-  specialty: 30,
-  competencies: 25,
-  modality: 15,
-  availability: 10,
+  competencies: 35,
+  experience: 20,
+  certifications: 20,
+  formation: 10,
   verification: 15,
-  completeness: 5,
 }
 
-function pointsForCompleteness(completenessPct) {
-  const pct = Number(completenessPct)
-  if (!Number.isFinite(pct)) return 0
-  const bounded = Math.min(100, Math.max(0, pct))
-  return Math.round((bounded / 100) * COMPATIBILITY_MAX.completeness)
+function normalizeName(value) {
+  return String(value || '').trim().toLowerCase()
 }
 
-export function compatibilityIndex({
-  primarySpecialty,
-  competencyCount = 0,
-  workModality,
-  availabilityStatus,
-  kycStatus,
-  completenessPct = 0,
-} = {}) {
+function requestedNames(competencies) {
+  if (!Array.isArray(competencies)) return []
+  return [
+    ...new Set(
+      competencies
+        .map((item) => normalizeName(typeof item === 'string' ? item : item?.name))
+        .filter(Boolean),
+    ),
+  ]
+}
+
+function competencyPoints(searchNames, profileNames) {
+  const requested = requestedNames(searchNames)
+  if (requested.length === 0) return 0
+  const have = new Set((profileNames || []).map(normalizeName).filter(Boolean))
+  const matched = requested.filter((name) => have.has(name)).length
+  return Math.round((COMPATIBILITY_MAX.competencies * matched) / requested.length)
+}
+
+export function compatibilityIndex({ search, profile } = {}) {
+  if (!search) return null
+
+  const aspirant = profile || {}
   const parts = {
-    specialty: String(primarySpecialty || '').trim() ? COMPATIBILITY_MAX.specialty : 0,
-    competencies: Number(competencyCount) >= 1 ? COMPATIBILITY_MAX.competencies : 0,
-    modality: MODALITIES.includes(workModality) ? COMPATIBILITY_MAX.modality : 0,
-    availability: AVAILABILITY.includes(availabilityStatus) ? COMPATIBILITY_MAX.availability : 0,
-    verification: kycStatus === 'verificado' ? COMPATIBILITY_MAX.verification : 0,
-    completeness: pointsForCompleteness(completenessPct),
+    competencies: competencyPoints(search.competencies, aspirant.competencyNames),
+    experience:
+      !search.requiresExperience || Number(aspirant.experienceCount) >= 1
+        ? COMPATIBILITY_MAX.experience
+        : 0,
+    certifications:
+      !search.requiresCertification || Number(aspirant.certificationCount) >= 1
+        ? COMPATIBILITY_MAX.certifications
+        : 0,
+    formation:
+      normalizeName(search.specialty) &&
+      normalizeName(search.specialty) === normalizeName(aspirant.primarySpecialty)
+        ? COMPATIBILITY_MAX.formation
+        : 0,
+    verification: aspirant.kycStatus === 'verificado' ? COMPATIBILITY_MAX.verification : 0,
   }
   const score = Object.values(parts).reduce((total, value) => total + value, 0)
   return { score, parts }
