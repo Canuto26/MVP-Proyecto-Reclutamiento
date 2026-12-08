@@ -250,6 +250,24 @@ export const COMPETENCY_GROUPS = [
 
 export const COMPETENCY_CATALOG = [...new Set(COMPETENCY_GROUPS.flatMap((group) => group.items))]
 
+export const EMPLOYMENT_OPTIONS = [
+  { value: 'empleado_area', label: 'Empleado en el área' },
+  { value: 'empleado_otra', label: 'Empleado en otra área' },
+  { value: 'independiente', label: 'Independiente' },
+  { value: 'buscando', label: 'Buscando empleo' },
+]
+
+export const SECTOR_OPTIONS = [
+  { value: 'software', label: 'Software' },
+  { value: 'redes', label: 'Redes e infraestructura' },
+  { value: 'datos', label: 'Datos' },
+  { value: 'ciberseguridad', label: 'Ciberseguridad' },
+  { value: 'educacion', label: 'Educación' },
+  { value: 'otro', label: 'Otro' },
+]
+
+export const TECHNOLOGY_MAX = 10
+
 export const ACADEMIC_LABELS = {
   estudiante: 'Estudiante',
   egresado: 'Egresado',
@@ -265,6 +283,14 @@ export function modalityLabel(value) {
 
 export function levelLabel(value) {
   return LEVEL_OPTIONS.find((item) => item.value === value)?.label || value || ''
+}
+
+export function employmentLabel(value) {
+  return EMPLOYMENT_OPTIONS.find((item) => item.value === value)?.label || value || ''
+}
+
+export function sectorLabel(value) {
+  return SECTOR_OPTIONS.find((item) => item.value === value)?.label || value || ''
 }
 
 export function monthFromDate(isoDate) {

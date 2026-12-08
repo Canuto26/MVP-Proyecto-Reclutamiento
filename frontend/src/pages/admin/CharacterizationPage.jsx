@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
@@ -11,7 +10,9 @@ import {
   ACADEMIC_LABELS,
   ORG_TYPE_OPTIONS,
   availabilityLabel,
+  employmentLabel,
   modalityLabel,
+  sectorLabel,
 } from '../../lib/profileLabels.js'
 
 function optionLabel(options, value) {
@@ -68,7 +69,11 @@ function BarChart({ items, onItem }) {
         )
         return (
           <li key={item.key || item.label}>
-            {onItem ? (
+            {item.to ? (
+              <Link to={item.to} className="char-bars__button">
+                {body}
+              </Link>
+            ) : onItem ? (
               <button type="button" className="char-bars__button" onClick={() => onItem(item)}>
                 {body}
               </button>
@@ -89,27 +94,111 @@ function namedBars(items, missingLabel, missingCount) {
   ]
 }
 
-function GroupModal({ status, detail, error, onClose }) {
-  const matches = detail?.academicStatus === status
-  const aspirants = matches ? detail.aspirants : null
+function monthLabel(value) {
+  const [year, month] = String(value).split('-')
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, 1))
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleDateString('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+}
+
+function GraduateCuts({ graduates }) {
+  const [cut, setCut] = useState('mes')
+  const slice = cut === 'mes' ? graduates.characterization.month : graduates.characterization.history
+  const registrations =
+    cut === 'mes' ? graduates.registrations.month : graduates.registrations.history
+  const yearItems = [
+    ...slice.graduationYears.map((item) => ({
+      label: String(item.year),
+      count: item.count,
+    })),
+    ...(slice.graduationYearMissing
+      ? [{ label: 'Sin año', count: slice.graduationYearMissing }]
+      : []),
+  ]
+
+  return (
+    <>
+      <div className="btn-group">
+        <Button type="button" variant={cut === 'mes' ? 'primary' : 'secondary'} onClick={() => setCut('mes')}>
+          Mes en curso
+        </Button>
+        <Button
+          type="button"
+          variant={cut === 'historico' ? 'primary' : 'secondary'}
+          onClick={() => setCut('historico')}
+        >
+          Histórico
+        </Button>
+      </div>
+      <section className="char-section">
+        <SectionTitle
+          title={cut === 'mes' ? 'Registros del mes' : 'Registros históricos'}
+          total={cut === 'mes' ? registrations : totalOf(registrations)}
+        />
+        <p className="hint">Cuentas de egresados según el mes en que se crearon en la plataforma.</p>
+        {cut === 'historico' && registrations.length > 0 ? (
+          <BarChart
+            items={registrations.map((item) => ({
+              label: monthLabel(item.month),
+              count: item.count,
+            }))}
+          />
+        ) : null}
+        {cut === 'historico' && registrations.length === 0 ? (
+          <p className="muted">Sin registros históricos.</p>
+        ) : null}
+      </section>
+      <section className="char-section">
+        <SectionTitle title="Año de grado" total={totalOf(yearItems)} />
+        {yearItems.length === 0 ? (
+          <p className="muted">Sin año de grado registrado.</p>
+        ) : (
+          <BarChart items={yearItems} />
+        )}
+      </section>
+      <section className="char-section">
+        <SectionTitle title="Situación laboral" total={totalOf(slice.employment)} />
+        <BarChart
+          items={slice.employment.map((item) => ({
+            label: plainLabel(item.key, employmentLabel),
+            count: item.count,
+          }))}
+        />
+      </section>
+      <section className="char-section">
+        <SectionTitle title="Sector" total={totalOf(slice.sectors)} />
+        <BarChart
+          items={slice.sectors.map((item) => ({
+            label: plainLabel(item.key, sectorLabel),
+            count: item.count,
+          }))}
+        />
+      </section>
+      <section className="char-section">
+        <SectionTitle title="Tecnologías" total={totalOf(slice.technologies)} />
+        {slice.technologies.length === 0 ? (
+          <p className="muted">Sin tecnologías registradas.</p>
+        ) : (
+          <BarChart
+            items={slice.technologies.map((item) => ({
+              label: item.name,
+              count: item.count,
+            }))}
+          />
+        )}
+      </section>
+    </>
+  )
+}
+
+function GroupSections({ status, detail }) {
+  const aspirants = detail.aspirants
   const title = ACADEMIC_LABELS[status] || status
 
-  return createPortal(
-    <div
-      className="modal-layer"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
-    >
-      <div className="modal modal--wide" role="dialog" aria-modal="true" aria-labelledby="char-group-title">
-        <p className="screen-tag">Caracterización</p>
-        <h2 id="char-group-title" className="modal__title">{title}</h2>
-        <p className="modal__lead muted">Conteos de este grupo dentro del programa.</p>
-        {error ? <p className="field__error">{error}</p> : null}
-        {!aspirants && !error ? <p className="muted">Cargando la caracterización.</p> : null}
-        {aspirants ? (
-          <>
+  return (
+    <>
             <SectionTitle title={title} total={aspirants.total} />
+            {status === 'egresado' && detail.graduates ? <GraduateCuts graduates={detail.graduates} /> : null}
             <section className="char-section">
               <SectionTitle title="Disponibilidad" total={totalOf(aspirants.availability)} />
               <BarChart
@@ -192,26 +281,74 @@ function GroupModal({ status, detail, error, onClose }) {
             <section className="char-section">
               <SectionTitle title="Intereses" total={detail.interests.total} />
             </section>
-          </>
-        ) : null}
-        <div className="modal__actions">
-          <Button variant="secondary" onClick={onClose}>
-            Cerrar
-          </Button>
-        </div>
-      </div>
-    </div>,
-    document.body,
+    </>
+  )
+}
+
+function AdminNav({ back = false }) {
+  const navigate = useNavigate()
+
+  async function handleLogout() {
+    await logoutAccount()
+    navigate('/login')
+  }
+
+  return (
+    <>
+      {back ? (
+        <Button variant="ghost" to="/inicio/administrador">
+          Volver a la caracterización
+        </Button>
+      ) : null}
+      <Badge>Administrador</Badge>
+      <Button variant="ghost" onClick={handleLogout}>
+        Cerrar sesión
+      </Button>
+    </>
+  )
+}
+
+export function CharacterizationGroupPage() {
+  const { academicStatus } = useParams()
+  const valid = academicStatus === 'estudiante' || academicStatus === 'egresado'
+  const [detail, setDetail] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!valid) return undefined
+    let cancelled = false
+    fetchCharacterization(academicStatus)
+      .then((payload) => {
+        if (!cancelled) setDetail(payload)
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || 'No se pudo cargar la caracterización.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [academicStatus, valid])
+
+  if (!valid) return <Navigate to="/inicio/administrador" replace />
+
+  const title = ACADEMIC_LABELS[academicStatus]
+  const ready = detail?.academicStatus === academicStatus
+
+  return (
+    <Shell wide nav={<AdminNav back />}>
+      <p className="screen-tag">Caracterización</p>
+      <h1>{title}</h1>
+      <p className="muted">Conteos de este grupo dentro del programa.</p>
+      {error ? <p className="field__error">{error}</p> : null}
+      {!ready && !error ? <p className="muted">Cargando la caracterización.</p> : null}
+      {ready ? <GroupSections status={academicStatus} detail={detail} /> : null}
+    </Shell>
   )
 }
 
 export function CharacterizationPage() {
-  const navigate = useNavigate()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
-  const [detailStatus, setDetailStatus] = useState('')
-  const [detail, setDetail] = useState(null)
-  const [detailError, setDetailError] = useState('')
   const [academicHint, setAcademicHint] = useState(false)
 
   useEffect(() => {
@@ -228,47 +365,13 @@ export function CharacterizationPage() {
     }
   }, [])
 
-  useEffect(() => {
-    if (!detailStatus) return undefined
-    let cancelled = false
-    setDetail(null)
-    setDetailError('')
-    fetchCharacterization(detailStatus)
-      .then((payload) => {
-        if (!cancelled) setDetail(payload)
-      })
-      .catch((err) => {
-        if (!cancelled) setDetailError(err.message || 'No se pudo cargar la caracterización.')
-      })
-    function onKeyDown(event) {
-      if (event.key === 'Escape') setDetailStatus('')
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      cancelled = true
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [detailStatus])
-
-  async function handleLogout() {
-    await logoutAccount()
-    navigate('/login')
-  }
-
   const aspirants = data?.aspirants
   const recruiters = data?.recruiters
 
   return (
     <Shell
       wide
-      nav={
-        <>
-          <Badge>Administrador</Badge>
-          <Button variant="ghost" onClick={handleLogout}>
-            Cerrar sesión
-          </Button>
-        </>
-      }
+      nav={<AdminNav />}
     >
       <p className="screen-tag">Caracterización</p>
       <h1>Caracterización del programa</h1>
@@ -297,11 +400,11 @@ export function CharacterizationPage() {
                 key: item.key,
                 label: ACADEMIC_LABELS[item.key] || item.key,
                 count: item.count,
+                to: `/inicio/administrador/${item.key}`,
               }))}
-              onItem={(item) => setDetailStatus(item.key)}
             />
             {academicHint ? (
-              <p className="hint">Elige Estudiante o Egresado para ver la caracterización de ese grupo.</p>
+              <p className="hint">Elige Estudiante o Egresado para abrir la caracterización de ese grupo.</p>
             ) : null}
           </section>
 
@@ -418,14 +521,6 @@ export function CharacterizationPage() {
             <SectionTitle title="Intereses" total={data.interests.total} />
           </section>
         </>
-      ) : null}
-      {detailStatus ? (
-        <GroupModal
-          status={detailStatus}
-          detail={detail}
-          error={detailError}
-          onClose={() => setDetailStatus('')}
-        />
       ) : null}
     </Shell>
   )

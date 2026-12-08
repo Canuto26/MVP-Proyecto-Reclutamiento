@@ -10,8 +10,10 @@ import { PortfolioFrame } from '../../components/profile/PortfolioFrame.jsx'
 import {
   ACADEMIC_LABELS,
   availabilityLabel,
+  employmentLabel,
   formatMonthRange,
   levelLabel,
+  sectorLabel,
 } from '../../lib/profileLabels.js'
 
 export function ProfilePreviewPage() {
@@ -62,6 +64,30 @@ export function ProfilePreviewPage() {
               ) : null}
             </div>
           </div>
+
+          {profile?.academicStatus === 'egresado' ? (
+            <>
+              <h3>Datos de egresado</h3>
+              <p className="item__meta">
+                {[
+                  profile.graduationYear ? `Grado ${profile.graduationYear}` : 'Sin año de grado',
+                  employmentLabel(profile.employmentStatus) || 'Sin situación laboral',
+                  sectorLabel(profile.sector) || 'Sin sector',
+                ].join(' · ')}
+              </p>
+              {profile.technologies?.length > 0 ? (
+                <div className="chip-row">
+                  {profile.technologies.map((item) => (
+                    <span className="chip" key={item}>
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted">Sin tecnologías aún.</p>
+              )}
+            </>
+          ) : null}
 
           <h3>Competencias</h3>
           {competencies.length > 0 ? (

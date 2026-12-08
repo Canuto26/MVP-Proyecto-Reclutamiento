@@ -1,5 +1,6 @@
 import { PROGRAMA_FIJO } from '../auth/auth.service.js'
 import { pool } from '../db.js'
+import { BOGOTA_TIME_ZONE, EMPLOYMENT_STATUSES, SECTORS } from '../profile/graduateFields.js'
 
 const ACADEMIC = ['estudiante', 'egresado']
 const AVAILABILITY = ['disponible', 'abierto', 'no_disponible', 'sin_dato']
@@ -25,6 +26,108 @@ function completenessCounts(rows) {
     .sort((a, b) => a - b)
     .map((pct) => ({ pct, count: map.get(pct) }))
   return [...known, ...extra]
+}
+
+const EMPLOYMENT_KEYS = [...EMPLOYMENT_STATUSES, 'sin_dato']
+const SECTOR_KEYS = [...SECTORS, 'sin_dato']
+
+function bogotaMonthStart() {
+  return `date_trunc('month', (NOW() AT TIME ZONE '${BOGOTA_TIME_ZONE}'))`
+}
+
+function inCurrentMonth(column) {
+  const start = bogotaMonthStart()
+  return `(${column} AT TIME ZONE '${BOGOTA_TIME_ZONE}') >= ${start}
+    AND (${column} AT TIME ZONE '${BOGOTA_TIME_ZONE}') < ${start} + interval '1 month'`
+}
+
+async function characterizationSlice(monthOnly) {
+  const where = [
+    `p.academic_status = 'egresado'`,
+    monthOnly ? inCurrentMonth('p.updated_at') : null,
+  ]
+    .filter(Boolean)
+    .join(' AND ')
+
+  const [years, yearMissing, employment, sectors, technologies] = await Promise.all([
+    pool.query(
+      `SELECT p.graduation_year AS year, COUNT(*)::int AS count
+       FROM aspirant_profiles p
+       WHERE ${where} AND p.graduation_year IS NOT NULL
+       GROUP BY 1
+       ORDER BY 1 DESC`,
+    ),
+    pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM aspirant_profiles p
+       WHERE ${where} AND p.graduation_year IS NULL`,
+    ),
+    pool.query(
+      `SELECT COALESCE(p.employment_status, 'sin_dato') AS key, COUNT(*)::int AS count
+       FROM aspirant_profiles p
+       WHERE ${where}
+       GROUP BY 1`,
+    ),
+    pool.query(
+      `SELECT COALESCE(p.sector, 'sin_dato') AS key, COUNT(*)::int AS count
+       FROM aspirant_profiles p
+       WHERE ${where}
+       GROUP BY 1`,
+    ),
+    pool.query(
+      `SELECT btrim(tech) AS name, COUNT(*)::int AS count
+       FROM aspirant_profiles p
+       CROSS JOIN LATERAL unnest(p.technologies) AS tech
+       WHERE ${where} AND btrim(tech) <> ''
+       GROUP BY 1
+       ORDER BY count DESC, name ASC`,
+    ),
+  ])
+
+  return {
+    graduationYears: years.rows.map((row) => ({ year: Number(row.year), count: Number(row.count) })),
+    graduationYearMissing: yearMissing.rows[0].count,
+    employment: countsBy(employment.rows, EMPLOYMENT_KEYS),
+    sectors: countsBy(sectors.rows, SECTOR_KEYS),
+    technologies: namedCounts(technologies.rows),
+  }
+}
+
+async function graduateReport() {
+  const [monthRegistrations, historyRegistrations, monthSlice, historySlice] = await Promise.all([
+    pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM aspirant_profiles p
+       JOIN users u ON u.id = p.user_id
+       WHERE p.academic_status = 'egresado'
+         AND ${inCurrentMonth('u.created_at')}`,
+    ),
+    pool.query(
+      `SELECT to_char(date_trunc('month', u.created_at AT TIME ZONE '${BOGOTA_TIME_ZONE}'), 'YYYY-MM') AS month,
+              COUNT(*)::int AS count
+       FROM aspirant_profiles p
+       JOIN users u ON u.id = p.user_id
+       WHERE p.academic_status = 'egresado'
+       GROUP BY 1
+       ORDER BY 1`,
+    ),
+    characterizationSlice(true),
+    characterizationSlice(false),
+  ])
+
+  return {
+    registrations: {
+      month: monthRegistrations.rows[0].count,
+      history: historyRegistrations.rows.map((row) => ({
+        month: row.month,
+        count: Number(row.count),
+      })),
+    },
+    characterization: {
+      month: monthSlice,
+      history: historySlice,
+    },
+  }
 }
 
 export async function getCharacterization(academicStatus = null) {
@@ -203,5 +306,6 @@ export async function getCharacterization(academicStatus = null) {
     interests: {
       total: interests.rows[0].count,
     },
+    ...(academicStatus === 'egresado' ? { graduates: await graduateReport() } : {}),
   }
 }

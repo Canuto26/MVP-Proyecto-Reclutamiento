@@ -5,12 +5,19 @@ import { KycBadge } from '../../components/kyc/KycBadge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input, Select, Textarea } from '../../components/ui/Input.jsx'
+import { CompetencyOptionGroups } from '../../components/ui/CompetencyOptionGroups.jsx'
 import { SpecialtyOptionGroups } from '../../components/ui/SpecialtyOptionGroups.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
 import { kycCtaLabel, kycEntryPath, KYC_NONE } from '../../lib/kycLabels.js'
 import { fieldErrorsFromApi, downloadAspirantCv, patchAspirantProfile, uploadAspirantCv } from '../../lib/profile.js'
 import { validatePersonName } from '../../lib/auth.js'
-import { AVAILABILITY_OPTIONS, WORK_MODALITY_OPTIONS } from '../../lib/profileLabels.js'
+import {
+  AVAILABILITY_OPTIONS,
+  EMPLOYMENT_OPTIONS,
+  SECTOR_OPTIONS,
+  TECHNOLOGY_MAX,
+  WORK_MODALITY_OPTIONS,
+} from '../../lib/profileLabels.js'
 import { PortfolioFrame } from '../../components/profile/PortfolioFrame.jsx'
 
 function CheckItem({ label, ready }) {
@@ -38,7 +45,12 @@ export function ProfileEditorPage() {
     linkedinUrl: '',
     githubUrl: '',
     portfolioUrl: '',
+    graduationYear: '',
+    employmentStatus: '',
+    sector: '',
+    technologies: [],
   })
+  const [draftTechnology, setDraftTechnology] = useState('')
   const [errors, setErrors] = useState({})
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -58,6 +70,10 @@ export function ProfileEditorPage() {
       linkedinUrl: data.profile.linkedinUrl || '',
       githubUrl: data.profile.githubUrl || '',
       portfolioUrl: data.profile.portfolioUrl || '',
+      graduationYear: data.profile.graduationYear ? String(data.profile.graduationYear) : '',
+      employmentStatus: data.profile.employmentStatus || '',
+      sector: data.profile.sector || '',
+      technologies: data.profile.technologies || [],
     })
   }, [data])
 
@@ -73,9 +89,16 @@ export function ProfileEditorPage() {
       setErrors({ fullName: nameError })
       return
     }
+    if (data?.profile?.academicStatus === 'egresado') {
+      const year = form.graduationYear.trim()
+      if (year && !/^\d{4}$/.test(year)) {
+        setErrors({ graduationYear: 'El año de grado no es válido.' })
+        return
+      }
+    }
     setSaving(true)
     try {
-      const payload = await patchAspirantProfile({
+      const body = {
         fullName: form.fullName.trim(),
         headline: form.headline.trim() || null,
         primarySpecialty: form.primarySpecialty || null,
@@ -84,7 +107,14 @@ export function ProfileEditorPage() {
         linkedinUrl: form.linkedinUrl.trim() || null,
         githubUrl: form.githubUrl.trim() || null,
         portfolioUrl: form.portfolioUrl.trim() || null,
-      })
+      }
+      if (data?.profile?.academicStatus === 'egresado') {
+        body.graduationYear = form.graduationYear.trim() ? Number(form.graduationYear) : null
+        body.employmentStatus = form.employmentStatus || null
+        body.sector = form.sector || null
+        body.technologies = form.technologies
+      }
+      const payload = await patchAspirantProfile(body)
       setData(payload)
       setErrors({})
       setSaved(true)
@@ -97,6 +127,35 @@ export function ProfileEditorPage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  function addTechnology() {
+    const name = draftTechnology.trim()
+    if (!name) {
+      setErrors((current) => ({ ...current, technologies: 'Selecciona una tecnología.' }))
+      return
+    }
+    if (form.technologies.some((item) => item.toLowerCase() === name.toLowerCase())) {
+      setErrors((current) => ({ ...current, technologies: 'Esa tecnología ya está en el perfil.' }))
+      return
+    }
+    if (form.technologies.length >= TECHNOLOGY_MAX) {
+      setErrors((current) => ({
+        ...current,
+        technologies: `Puedes registrar hasta ${TECHNOLOGY_MAX} tecnologías.`,
+      }))
+      return
+    }
+    update('technologies', [...form.technologies, name])
+    setDraftTechnology('')
+    setErrors((current) => ({ ...current, technologies: '' }))
+  }
+
+  function removeTechnology(name) {
+    update(
+      'technologies',
+      form.technologies.filter((item) => item !== name),
+    )
   }
 
   async function handleCvSubmit(event) {
@@ -272,6 +331,78 @@ export function ProfileEditorPage() {
                 ) : null}
               </div>
             </div>
+            {data?.profile?.academicStatus === 'egresado' ? (
+              <fieldset className="stack" style={{ border: 0, margin: 0, padding: 0 }}>
+                <legend className="field__label">Datos de egresado</legend>
+                <Field label="Año de grado" htmlFor="grado" error={errors.graduationYear}>
+                  <Input
+                    id="grado"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="2024"
+                    value={form.graduationYear}
+                    onChange={(event) => update('graduationYear', event.target.value)}
+                  />
+                </Field>
+                <Field label="Situación laboral" htmlFor="empleo" error={errors.employmentStatus}>
+                  <Select
+                    id="empleo"
+                    value={form.employmentStatus}
+                    onChange={(event) => update('employmentStatus', event.target.value)}
+                  >
+                    <option value="">Selecciona</option>
+                    {EMPLOYMENT_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Sector" htmlFor="sector" error={errors.sector}>
+                  <Select
+                    id="sector"
+                    value={form.sector}
+                    onChange={(event) => update('sector', event.target.value)}
+                  >
+                    <option value="">Selecciona</option>
+                    {SECTOR_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Tecnologías" htmlFor="tecnologia" error={errors.technologies}>
+                  <Select
+                    id="tecnologia"
+                    value={draftTechnology}
+                    onChange={(event) => setDraftTechnology(event.target.value)}
+                  >
+                    <option value="">Selecciona</option>
+                    <CompetencyOptionGroups current={draftTechnology} />
+                  </Select>
+                </Field>
+                <Button type="button" variant="secondary" onClick={addTechnology}>
+                  Agregar tecnología
+                </Button>
+                {form.technologies.length > 0 ? (
+                  <div className="chip-row">
+                    {form.technologies.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        className="chip"
+                        onClick={() => removeTechnology(item)}
+                      >
+                        {item} <span className="chip__level">Quitar</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="muted">Sin tecnologías aún.</p>
+                )}
+              </fieldset>
+            ) : null}
             {errors.form ? <p className="field__error">{errors.form}</p> : null}
             {saved ? <p className="hint">Cambios guardados.</p> : null}
             <Button type="submit" variant="primary" disabled={saving} style={{ alignSelf: 'start' }}>

@@ -5,6 +5,14 @@ import { portfolioFrameableFor } from './portfolioPreview.js'
 import { listChildren } from './children.service.js'
 import { mapCv } from './cv.service.js'
 import { ProfileError, fieldError, requireJsonObject } from './errors.js'
+import {
+  EMPLOYMENT_STATUSES,
+  GRADUATION_YEAR_MIN,
+  SECTORS,
+  TECHNOLOGY_MAX,
+  TECHNOLOGY_NAME_MAX,
+  currentGraduationYear,
+} from './graduateFields.js'
 
 export { ProfileError }
 
@@ -49,6 +57,10 @@ function mapAspirant(row) {
     linkedinUrl: row.linkedin_url,
     githubUrl: row.github_url,
     portfolioUrl: row.portfolio_url,
+    graduationYear: row.graduation_year,
+    employmentStatus: row.employment_status,
+    sector: row.sector,
+    technologies: Array.isArray(row.technologies) ? row.technologies : [],
     cv: mapCv(row),
     completenessPct: row.completeness_pct,
     updatedAt: row.updated_at,
@@ -169,8 +181,67 @@ export async function getRecruiterProfile(user) {
   }
 }
 
+function parseGraduationYear(value, details) {
+  if (value === null || value === '') return null
+  const year = Number(value)
+  const maxYear = currentGraduationYear()
+  if (!Number.isInteger(year) || year < GRADUATION_YEAR_MIN || year > maxYear) {
+    details.push(fieldError('graduationYear', 'El año de grado no es válido.'))
+    return undefined
+  }
+  return year
+}
+
+function parseClosedValue(value, allowed, field, message, details) {
+  const normalized = trimOrNull(value)
+  if (normalized && !allowed.includes(normalized)) {
+    details.push(fieldError(field, message))
+  }
+  return normalized
+}
+
+function parseTechnologies(value, details) {
+  if (value === null) return []
+  if (!Array.isArray(value)) {
+    details.push(fieldError('technologies', 'Las tecnologías deben ser una lista.'))
+    return undefined
+  }
+  if (value.length > TECHNOLOGY_MAX) {
+    details.push(fieldError('technologies', `Puedes registrar hasta ${TECHNOLOGY_MAX} tecnologías.`))
+    return undefined
+  }
+  const seen = new Set()
+  const names = []
+  for (const item of value) {
+    if (typeof item !== 'string') {
+      details.push(fieldError('technologies', 'Cada tecnología debe ser texto.'))
+      return undefined
+    }
+    const name = item.trim()
+    if (!name) {
+      details.push(fieldError('technologies', 'Indica el nombre de la tecnología.'))
+      return undefined
+    }
+    if (name.length > TECHNOLOGY_NAME_MAX) {
+      details.push(
+        fieldError('technologies', `Cada tecnología puede tener hasta ${TECHNOLOGY_NAME_MAX} caracteres.`),
+      )
+      return undefined
+    }
+    const key = name.toLowerCase()
+    if (seen.has(key)) {
+      details.push(fieldError('technologies', 'Hay tecnologías repetidas.'))
+      return undefined
+    }
+    seen.add(key)
+    names.push(name)
+  }
+  return names
+}
+
 export async function patchAspirantProfile(user, body) {
   requireJsonObject(body)
+  const row = await getAspirantRow(user.id)
   const details = []
   const updates = []
   const values = []
@@ -227,6 +298,39 @@ export async function patchAspirantProfile(user, body) {
     setColumn('portfolio_url', optionalHttpUrl(body.portfolioUrl, 'portfolioUrl', details))
   }
 
+  const nextStatus = body?.academicStatus !== undefined ? body.academicStatus : row.academic_status
+  if (nextStatus === 'egresado') {
+    if (body?.graduationYear !== undefined) {
+      setColumn('graduation_year', parseGraduationYear(body.graduationYear, details))
+    }
+    if (body?.employmentStatus !== undefined) {
+      setColumn(
+        'employment_status',
+        parseClosedValue(
+          body.employmentStatus,
+          EMPLOYMENT_STATUSES,
+          'employmentStatus',
+          'Selecciona una situación laboral válida.',
+          details,
+        ),
+      )
+    }
+    if (body?.sector !== undefined) {
+      setColumn(
+        'sector',
+        parseClosedValue(body.sector, SECTORS, 'sector', 'Selecciona un sector válido.', details),
+      )
+    }
+    if (body?.technologies !== undefined) {
+      setColumn('technologies', parseTechnologies(body.technologies, details))
+    }
+  } else if (body?.academicStatus === 'estudiante' && row.academic_status === 'egresado') {
+    setColumn('graduation_year', null)
+    setColumn('employment_status', null)
+    setColumn('sector', null)
+    setColumn('technologies', [])
+  }
+
   if (details.length > 0) {
     throw new ProfileError(400, 'VALIDATION_ERROR', 'Revisa los datos enviados.', details)
   }
@@ -234,7 +338,6 @@ export async function patchAspirantProfile(user, body) {
     throw new ProfileError(400, 'VALIDATION_ERROR', 'No hay campos para actualizar.')
   }
 
-  const row = await getAspirantRow(user.id)
   values.push(row.id)
   await pool.query(
     `UPDATE aspirant_profiles
