@@ -32,6 +32,9 @@ export function HomeReclutadorPage() {
         <Button variant="primary" to="/busqueda">
           Definir búsqueda
         </Button>
+        <Button variant="secondary" to="/candidatos" state={{ recommend: true }}>
+          Pedir candidatos
+        </Button>
         <Button variant="secondary" to="/candidatos">
           Explorar candidatos
         </Button>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { KycBadge } from '../../components/kyc/KycBadge.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Select } from '../../components/ui/Input.jsx'
 import { SpecialtyOptionGroups } from '../../components/ui/SpecialtyOptionGroups.jsx'
+import { RecommendationModal } from './RecommendationModal.jsx'
 import { listCandidates } from '../../lib/dashboard.js'
 import { logoutAccount } from '../../lib/auth.js'
 import { recruiterKycHint } from '../../lib/kycLabels.js'
@@ -43,6 +44,8 @@ const KYC_OPTIONS = [
 
 export function CandidatesPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const [recommendOpen, setRecommendOpen] = useState(false)
   const [draft, setDraft] = useState(EMPTY_FILTERS)
   const [applied, setApplied] = useState(EMPTY_FILTERS)
   const [page, setPage] = useState(1)
@@ -69,6 +72,12 @@ export function CandidatesPage() {
       cancelled = true
     }
   }, [applied, page])
+
+  useEffect(() => {
+    if (!location.state?.recommend) return
+    setRecommendOpen(true)
+    navigate('/candidatos', { replace: true, state: null })
+  }, [location.state, navigate])
 
   async function handleLogout() {
     await logoutAccount()
@@ -113,6 +122,9 @@ export function CandidatesPage() {
             </p>
           </div>
           <div className="btn-group">
+            <Button variant="primary" onClick={() => setRecommendOpen(true)}>
+              Pedir candidatos
+            </Button>
             <Button variant="secondary" to="/intereses">
               Mis intereses
             </Button>
@@ -285,6 +297,7 @@ export function CandidatesPage() {
           </div>
         ) : null}
       </div>
+      <RecommendationModal open={recommendOpen} onClose={() => setRecommendOpen(false)} />
     </Shell>
   )
 }

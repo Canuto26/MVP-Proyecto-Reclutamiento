@@ -37,6 +37,13 @@ export function getSearch() {
   return api('/api/v1/reclutador/busqueda')
 }
 
+export function recommendCandidates(query) {
+  return api('/api/v1/reclutador/recomendaciones', {
+    method: 'POST',
+    body: JSON.stringify({ query: String(query || '').trim() }),
+  })
+}
+
 export function saveSearch(body) {
   return api('/api/v1/reclutador/busqueda', {
     method: 'PUT',

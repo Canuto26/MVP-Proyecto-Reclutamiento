@@ -221,6 +221,10 @@ export default function App() {
           }
         />
         <Route
+          path="/recomendaciones"
+          element={<Navigate to="/candidatos" replace state={{ recommend: true }} />}
+        />
+        <Route
           path="/candidatos"
           element={
             <RequireRole role="reclutador">

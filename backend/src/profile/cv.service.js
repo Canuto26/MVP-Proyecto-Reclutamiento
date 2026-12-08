@@ -1,10 +1,12 @@
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { extractText } from 'unpdf'
 import { pool } from '../db.js'
 import { ProfileError, fieldError } from './errors.js'
 
 export const CV_MAX_BYTES = 5 * 1024 * 1024
+export const CV_TEXT_MAX = 20000
 
 const CV_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../data/cv')
 const UUID_RE =
@@ -34,6 +36,33 @@ function cvError(message) {
   return new ProfileError(400, 'VALIDATION_ERROR', message, [fieldError('file', message)])
 }
 
+export async function extractCvText(buffer) {
+  try {
+    const { text } = await extractText(new Uint8Array(buffer), { mergePages: true })
+    const raw = Array.isArray(text) ? text.join('\n') : String(text || '')
+    return raw.replace(/\s+/g, ' ').trim().slice(0, CV_TEXT_MAX)
+  } catch {
+    return ''
+  }
+}
+
+export async function rememberCvText(profileId, storedName, currentText) {
+  if (currentText !== null && currentText !== undefined) return currentText || ''
+  if (!storedName) return ''
+  let text = ''
+  try {
+    const { body } = await readStored({ cv_stored_name: storedName, cv_file_name: 'hoja-de-vida.pdf' })
+    text = await extractCvText(body)
+  } catch {
+    text = ''
+  }
+  await pool.query(
+    `UPDATE aspirant_profiles SET cv_text = $2 WHERE id = $1 AND cv_text IS NULL`,
+    [profileId, text],
+  )
+  return text
+}
+
 async function readStored(row) {
   const target = path.join(CV_DIR, path.basename(row.cv_stored_name))
   try {
@@ -61,6 +90,7 @@ export async function saveAspirantCv(user, file) {
   if (!row) throw new ProfileError(404, 'PROFILE_NOT_FOUND', 'No se encontró el perfil.')
 
   const storedName = `${row.id}.pdf`
+  const cvText = await extractCvText(file.buffer)
   await mkdir(CV_DIR, { recursive: true })
   const target = path.join(CV_DIR, storedName)
   const temporary = `${target}.uploading`
@@ -78,11 +108,12 @@ export async function saveAspirantCv(user, file) {
      SET cv_file_name = $2,
          cv_stored_name = $3,
          cv_size_bytes = $4,
+         cv_text = $5,
          cv_uploaded_at = NOW(),
          updated_at = NOW()
      WHERE id = $1
      RETURNING cv_file_name, cv_size_bytes, cv_uploaded_at`,
-    [row.id, displayName(file.originalname), storedName, file.buffer.length],
+    [row.id, displayName(file.originalname), storedName, file.buffer.length, cvText],
   )
   return { cv: mapCv(updated.rows[0]) }
 }
