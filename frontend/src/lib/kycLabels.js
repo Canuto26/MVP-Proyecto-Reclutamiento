@@ -10,6 +10,8 @@ export function kycBadgeLabel(status) {
       return 'Pendiente'
     case 'en_revision_interna':
       return 'En revisión'
+    case 'requiere_correccion':
+      return 'Requiere corrección'
     default:
       return 'No verificado'
   }
@@ -18,6 +20,7 @@ export function kycBadgeLabel(status) {
 export function kycBadgeVariant(status) {
   if (status === 'verificado') return 'success'
   if (status === 'pendiente' || status === 'en_revision_interna') return 'neutral'
+  if (status === 'requiere_correccion') return 'warning'
   return 'warning'
 }
 
@@ -37,7 +40,7 @@ export function kycSourceLabel(source) {
 }
 
 export function isOpenKyc(status) {
-  return status === 'pendiente' || status === 'en_revision_interna'
+  return status === 'pendiente' || status === 'en_revision_interna' || status === 'requiere_correccion'
 }
 
 export function isResolvedKyc(status) {
@@ -87,6 +90,7 @@ export function recruiterKycHint(status, source) {
   if (status === 'en_revision_interna') return 'Fuente KYC: revisión interna'
   if (status === 'pendiente') return 'Solicitud en proceso'
   if (status === 'rechazado') return 'No aprobado'
+  if (status === 'requiere_correccion') return 'Requiere corrección'
   return 'Sin solicitud de verificación'
 }
 

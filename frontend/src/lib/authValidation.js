@@ -31,5 +31,6 @@ export function validateConsent(accepted) {
 export function homePathForRole(role) {
   if (role === 'reclutador') return '/inicio/reclutador'
   if (role === 'administrador') return '/inicio/administrador'
+  if (role === 'moderador') return '/inicio/moderador'
   return '/inicio/aspirante'
 }

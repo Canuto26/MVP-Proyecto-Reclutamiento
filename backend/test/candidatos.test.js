@@ -135,16 +135,19 @@ async function prepareAspirant(
   }
 
   if (kyc === 'verificado') {
-    const requested = await request('/api/v1/aspirante/kyc/solicitar', {
-      method: 'POST',
+    const linked = await request('/api/v1/aspirante/perfil', {
+      method: 'PATCH',
       token,
-      body: {
-        sources: ['github'],
-        githubUrl: 'https://github.com/apto-dash',
-      },
+      body: { githubUrl: 'https://github.com/apto-dash' },
     })
-    assert.equal(requested.status, 201, JSON.stringify(requested.data))
-    assert.equal(requested.data.verification.status, 'verificado')
+    assert.equal(linked.status, 200, JSON.stringify(linked.data))
+    const inserted = await pool.query(
+      `INSERT INTO kyc_verifications (aspirant_profile_id, status, source, resolved_at)
+       VALUES ($1, 'verificado', 'github', NOW())
+       RETURNING id`,
+      [patched.data.profile.id],
+    )
+    assert.ok(inserted.rows[0].id)
   }
 
   if (kyc === 'pendiente' || kyc === 'en_revision_interna' || kyc === 'rechazado') {

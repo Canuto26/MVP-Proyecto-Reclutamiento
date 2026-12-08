@@ -4,8 +4,13 @@ import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input, Textarea } from '../../components/ui/Input.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
-import { createExperience, deleteExperience, fieldErrorsFromApi } from '../../lib/profile.js'
-import { dateFromMonth, formatMonthRange } from '../../lib/profileLabels.js'
+import {
+  createExperience,
+  deleteExperience,
+  fieldErrorsFromApi,
+  updateExperience,
+} from '../../lib/profile.js'
+import { dateFromMonth, formatMonthRange, monthFromDate } from '../../lib/profileLabels.js'
 
 const EMPTY = {
   title: '',
@@ -18,6 +23,7 @@ const EMPTY = {
 export function ExperiencesPage() {
   const { data, reload, loading, error } = useAspirantProfile()
   const [form, setForm] = useState(EMPTY)
+  const [editingId, setEditingId] = useState(null)
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
 
@@ -27,7 +33,25 @@ export function ExperiencesPage() {
     setForm((current) => ({ ...current, [field]: value }))
   }
 
-  async function handleAdd(event) {
+  function startEdit(item) {
+    setEditingId(item.id)
+    setForm({
+      title: item.title || '',
+      organization: item.organization || '',
+      startMonth: monthFromDate(item.startDate),
+      endMonth: monthFromDate(item.endDate),
+      description: item.description || '',
+    })
+    setErrors({})
+  }
+
+  function cancelEdit() {
+    setEditingId(null)
+    setForm(EMPTY)
+    setErrors({})
+  }
+
+  async function handleSubmit(event) {
     event.preventDefault()
     const nextErrors = {}
     if (!form.title.trim()) nextErrors.title = 'Ingresa el título del rol.'
@@ -39,22 +63,26 @@ export function ExperiencesPage() {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
+    const body = {
+      title: form.title.trim(),
+      organization: form.organization.trim(),
+      startDate: dateFromMonth(form.startMonth),
+      endDate: dateFromMonth(form.endMonth),
+      description: form.description.trim() || null,
+    }
+
     setSaving(true)
     try {
-      await createExperience({
-        title: form.title.trim(),
-        organization: form.organization.trim(),
-        startDate: dateFromMonth(form.startMonth),
-        endDate: dateFromMonth(form.endMonth),
-        description: form.description.trim() || null,
-      })
+      if (editingId) await updateExperience(editingId, body)
+      else await createExperience(body)
       await reload()
       setForm(EMPTY)
+      setEditingId(null)
       setErrors({})
     } catch (err) {
       setErrors({
         ...fieldErrorsFromApi(err),
-        form: err.message || 'No se pudo agregar.',
+        form: err.message || (editingId ? 'No se pudo guardar.' : 'No se pudo agregar.'),
       })
     } finally {
       setSaving(false)
@@ -65,6 +93,7 @@ export function ExperiencesPage() {
     setSaving(true)
     try {
       await deleteExperience(id)
+      if (editingId === id) cancelEdit()
       await reload()
     } catch (err) {
       setErrors({ form: err.message || 'No se pudo quitar.' })
@@ -100,19 +129,21 @@ export function ExperiencesPage() {
                   {item.organization} · {formatMonthRange(item.startDate, item.endDate)}
                 </p>
                 {item.description ? <p className="item__body">{item.description}</p> : null}
-                <Button
-                  variant="ghost"
-                  onClick={() => handleRemove(item.id)}
-                  disabled={saving}
-                >
-                  Quitar
-                </Button>
+                <div className="btn-group">
+                  <Button variant="secondary" onClick={() => startEdit(item)} disabled={saving}>
+                    Editar
+                  </Button>
+                  <Button variant="ghost" onClick={() => handleRemove(item.id)} disabled={saving}>
+                    Quitar
+                  </Button>
+                </div>
               </article>
             ))}
           </div>
         )}
 
-        <form className="stack" onSubmit={handleAdd} noValidate>
+        <form className="stack" onSubmit={handleSubmit} noValidate>
+          <h2>{editingId ? 'Editar experiencia' : 'Nueva experiencia'}</h2>
           <Field label="Título del rol" htmlFor="rol" error={errors.title}>
             <Input
               id="rol"
@@ -162,8 +193,13 @@ export function ExperiencesPage() {
           {errors.form ? <p className="field__error">{errors.form}</p> : null}
           <div className="btn-group">
             <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? 'Guardando…' : 'Agregar experiencia'}
+              {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Agregar experiencia'}
             </Button>
+            {editingId ? (
+              <Button type="button" variant="ghost" onClick={cancelEdit} disabled={saving}>
+                Cancelar
+              </Button>
+            ) : null}
             <Button variant="secondary" to="/perfil/editor">
               Volver
             </Button>

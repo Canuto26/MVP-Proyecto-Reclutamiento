@@ -47,6 +47,13 @@ export function createExperience(body) {
   })
 }
 
+export function updateExperience(id, body) {
+  return api(`/api/v1/aspirante/experiencias/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  })
+}
+
 export function deleteExperience(id) {
   return api(`/api/v1/aspirante/experiencias/${id}`, { method: 'DELETE' })
 }
@@ -54,6 +61,13 @@ export function deleteExperience(id) {
 export function createCertification(body) {
   return api('/api/v1/aspirante/certificaciones', {
     method: 'POST',
+    body: JSON.stringify(body),
+  })
+}
+
+export function updateCertification(id, body) {
+  return api(`/api/v1/aspirante/certificaciones/${id}`, {
+    method: 'PATCH',
     body: JSON.stringify(body),
   })
 }

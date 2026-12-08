@@ -29,6 +29,11 @@ test('badges y CTA siguen los cinco estados CA-K7', () => {
   assert.equal(kycBadgeLabel('en_revision_interna'), 'En revisión')
   assert.equal(kycEntryPath('en_revision_interna'), '/kyc/estado')
 
+  assert.equal(kycBadgeLabel('requiere_correccion'), 'Requiere corrección')
+  assert.equal(kycBadgeVariant('requiere_correccion'), 'warning')
+  assert.equal(kycEntryPath('requiere_correccion'), '/kyc/estado')
+  assert.equal(isOpenKyc('requiere_correccion'), true)
+
   assert.equal(kycBadgeLabel('verificado'), 'Verificado')
   assert.equal(kycBadgeVariant('verificado'), 'success')
   assert.equal(kycEntryPath('verificado'), '/kyc/resultado')

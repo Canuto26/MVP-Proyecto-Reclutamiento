@@ -3,6 +3,7 @@ import { AuthBootstrap } from './components/auth/AuthBootstrap.jsx'
 import { RedirectIfAuthed, RequireReadyForKyc, RequireRole } from './components/auth/RequireRole.jsx'
 import { CharacterizationGroupPage, CharacterizationPage } from './pages/admin/CharacterizationPage.jsx'
 import { HomeAspirantePage } from './pages/auth/HomeAspirantePage.jsx'
+import { ModeratorPanelPage } from './pages/auth/ModeratorPanelPage.jsx'
 import { HomeReclutadorPage } from './pages/auth/HomeReclutadorPage.jsx'
 import { LandingPage } from './pages/auth/LandingPage.jsx'
 import { LoginPage } from './pages/auth/LoginPage.jsx'
@@ -82,6 +83,14 @@ export default function App() {
           element={
             <RequireRole role="reclutador">
               <HomeReclutadorPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/inicio/moderador"
+          element={
+            <RequireRole role="moderador">
+              <ModeratorPanelPage />
             </RequireRole>
           }
         />

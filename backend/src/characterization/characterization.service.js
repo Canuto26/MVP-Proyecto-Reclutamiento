@@ -5,7 +5,14 @@ import { BOGOTA_TIME_ZONE, EMPLOYMENT_STATUSES, SECTORS } from '../profile/gradu
 const ACADEMIC = ['estudiante', 'egresado']
 const AVAILABILITY = ['disponible', 'abierto', 'no_disponible', 'sin_dato']
 const MODALITY = ['remoto', 'hibrido', 'presencial', 'sin_dato']
-const KYC = ['no_solicitado', 'pendiente', 'en_revision_interna', 'verificado', 'rechazado']
+const KYC = [
+  'no_solicitado',
+  'pendiente',
+  'en_revision_interna',
+  'verificado',
+  'rechazado',
+  'requiere_correccion',
+]
 const COMPLETENESS = [0, 20, 40, 60, 80, 100]
 const ORG = ['empresa', 'startup', 'microempresa', 'otro', 'sin_dato']
 

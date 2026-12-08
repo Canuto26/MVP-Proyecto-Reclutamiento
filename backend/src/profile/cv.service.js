@@ -87,6 +87,38 @@ export async function saveAspirantCv(user, file) {
   return { cv: mapCv(updated.rows[0]) }
 }
 
+export async function inspectStoredCv(row) {
+  if (!row?.cv_stored_name) return 'absent'
+  try {
+    const { body } = await readStored(row)
+    return body.subarray(0, 5).toString('utf8').startsWith('%PDF-') ? 'ok' : 'broken'
+  } catch {
+    return 'broken'
+  }
+}
+
+export function cvInlineDisposition(fileName) {
+  const safe = displayName(fileName)
+  return `inline; filename="${safe}"`
+}
+
+export async function readProfileCv(profileId) {
+  if (!UUID_RE.test(String(profileId || ''))) {
+    throw new ProfileError(404, 'NOT_FOUND', 'No se encontró el recurso.')
+  }
+  const result = await pool.query(
+    `SELECT cv_file_name, cv_stored_name
+     FROM aspirant_profiles
+     WHERE id = $1`,
+    [profileId],
+  )
+  const row = result.rows[0]
+  if (!row?.cv_stored_name) {
+    throw new ProfileError(404, 'NOT_FOUND', 'No hay hoja de vida.')
+  }
+  return readStored(row)
+}
+
 export async function readAspirantCv(user) {
   const result = await pool.query(
     `SELECT cv_file_name, cv_stored_name

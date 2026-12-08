@@ -4,7 +4,12 @@ import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { Input } from '../../components/ui/Input.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
-import { createCertification, deleteCertification, fieldErrorsFromApi } from '../../lib/profile.js'
+import {
+  createCertification,
+  deleteCertification,
+  fieldErrorsFromApi,
+  updateCertification,
+} from '../../lib/profile.js'
 
 const EMPTY = {
   name: '',
@@ -16,6 +21,7 @@ const EMPTY = {
 export function CertificationsPage() {
   const { data, reload, loading, error } = useAspirantProfile()
   const [form, setForm] = useState(EMPTY)
+  const [editingId, setEditingId] = useState(null)
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
 
@@ -25,7 +31,24 @@ export function CertificationsPage() {
     setForm((current) => ({ ...current, [field]: value }))
   }
 
-  async function handleAdd(event) {
+  function startEdit(item) {
+    setEditingId(item.id)
+    setForm({
+      name: item.name || '',
+      issuer: item.issuer || '',
+      yearEarned: item.yearEarned ? String(item.yearEarned) : '',
+      evidenceUrl: item.evidenceUrl || '',
+    })
+    setErrors({})
+  }
+
+  function cancelEdit() {
+    setEditingId(null)
+    setForm(EMPTY)
+    setErrors({})
+  }
+
+  async function handleSubmit(event) {
     event.preventDefault()
     const nextErrors = {}
     if (!form.name.trim()) nextErrors.name = 'Ingresa el nombre.'
@@ -37,21 +60,25 @@ export function CertificationsPage() {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
+    const body = {
+      name: form.name.trim(),
+      issuer: form.issuer.trim(),
+      yearEarned: year,
+      evidenceUrl: form.evidenceUrl.trim() || null,
+    }
+
     setSaving(true)
     try {
-      await createCertification({
-        name: form.name.trim(),
-        issuer: form.issuer.trim(),
-        yearEarned: year,
-        evidenceUrl: form.evidenceUrl.trim() || null,
-      })
+      if (editingId) await updateCertification(editingId, body)
+      else await createCertification(body)
       await reload()
       setForm(EMPTY)
+      setEditingId(null)
       setErrors({})
     } catch (err) {
       setErrors({
         ...fieldErrorsFromApi(err),
-        form: err.message || 'No se pudo agregar.',
+        form: err.message || (editingId ? 'No se pudo guardar.' : 'No se pudo agregar.'),
       })
     } finally {
       setSaving(false)
@@ -62,6 +89,7 @@ export function CertificationsPage() {
     setSaving(true)
     try {
       await deleteCertification(id)
+      if (editingId === id) cancelEdit()
       await reload()
     } catch (err) {
       setErrors({ form: err.message || 'No se pudo quitar.' })
@@ -103,19 +131,21 @@ export function CertificationsPage() {
                     </a>
                   </p>
                 ) : null}
-                <Button
-                  variant="ghost"
-                  onClick={() => handleRemove(item.id)}
-                  disabled={saving}
-                >
-                  Quitar
-                </Button>
+                <div className="btn-group">
+                  <Button variant="secondary" onClick={() => startEdit(item)} disabled={saving}>
+                    Editar
+                  </Button>
+                  <Button variant="ghost" onClick={() => handleRemove(item.id)} disabled={saving}>
+                    Quitar
+                  </Button>
+                </div>
               </article>
             ))}
           </div>
         )}
 
-        <form className="stack" onSubmit={handleAdd} noValidate>
+        <form className="stack" onSubmit={handleSubmit} noValidate>
+          <h2>{editingId ? 'Editar certificación' : 'Nueva certificación'}</h2>
           <Field label="Nombre" htmlFor="nombre" error={errors.name}>
             <Input
               id="nombre"
@@ -155,8 +185,13 @@ export function CertificationsPage() {
           {errors.form ? <p className="field__error">{errors.form}</p> : null}
           <div className="btn-group">
             <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? 'Guardando…' : 'Agregar'}
+              {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Agregar'}
             </Button>
+            {editingId ? (
+              <Button type="button" variant="ghost" onClick={cancelEdit} disabled={saving}>
+                Cancelar
+              </Button>
+            ) : null}
             <Button variant="secondary" to="/perfil/editor">
               Volver
             </Button>

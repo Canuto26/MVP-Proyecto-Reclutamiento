@@ -40,6 +40,9 @@ export function KycResultPage() {
             <h1>Perfil verificado</h1>
             <p>Tu perfil fue verificado. Los reclutadores podrán priorizarte en el dashboard.</p>
             {sourceLine ? <p className="hint">Fuente: {sourceLine}</p> : null}
+            {verification?.rejectionReason ? (
+              <p style={{ whiteSpace: 'pre-line' }}>{verification.rejectionReason}</p>
+            ) : null}
             <div className="btn-group" style={{ marginTop: 'var(--space-5)' }}>
               <Button variant="primary" to="/perfil/vista-previa">
                 Ver vista previa
@@ -56,7 +59,7 @@ export function KycResultPage() {
             <ul className="checklist" style={{ margin: 'var(--space-4) 0' }}>
               <li>
                 <span>Motivo</span>
-                <span className="pending">
+                <span className="pending" style={{ whiteSpace: 'pre-line' }}>
                   {verification?.rejectionReason || 'No se cumplieron las reglas internas.'}
                 </span>
               </li>

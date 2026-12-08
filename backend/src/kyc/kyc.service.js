@@ -1,9 +1,10 @@
 import { pool } from '../db.js'
 import { listChildren } from '../profile/children.service.js'
+import { inspectStoredCv } from '../profile/cv.service.js'
 import { computeCompleteness } from '../profile/completeness.js'
 import { ProfileError, fieldError, requireJsonObject } from '../profile/errors.js'
 import { KYC_SOURCES, kycStatusFromLatest, PROFILE_KYC_NONE } from './kycStatus.js'
-import { evaluateKycRules } from './rules.js'
+import { evaluateFormReview } from './rules.js'
 import { consultExternalSources, publicConsultation } from './sources.js'
 
 export { KYC_ROW_STATUSES, KYC_SOURCES, PROFILE_KYC_NONE, kycStatusFromLatest } from './kycStatus.js'
@@ -12,6 +13,7 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 const OPEN_STATUSES = ['pendiente', 'en_revision_interna']
+const CORRECTION_STATUS = 'requiere_correccion'
 
 const INCOMPLETE_HINTS = [
   ['hasHeadline', 'headline', 'Completa el resumen profesional.'],
@@ -72,12 +74,16 @@ function mapVerification(row) {
   }
 }
 
-function applyRules(decided, completeness) {
-  const verdict = evaluateKycRules({
-    readyForKyc: completeness.readyForKyc,
-    flags: completeness.flags,
-    source: decided.source,
-    payload: decided.payload,
+async function reviewForm(profile, children, decided) {
+  const verdict = evaluateFormReview({
+    readyForKyc: profile.readyForKyc,
+    flags: profile.flags,
+    linkedinUrl: profile.linkedinUrl,
+    githubUrl: profile.githubUrl,
+    portfolioUrl: profile.portfolioUrl,
+    experiences: children.experiences,
+    certifications: children.certifications,
+    cvState: profile.cvState,
   })
   return {
     status: verdict.status,
@@ -279,14 +285,50 @@ export async function requestKyc(user, rawBody) {
     profile: row,
   })
   const decided = await consultAndDecide(intent, row)
-  const resolved = applyRules(decided, completeness)
+  const resolved = await reviewForm(
+    {
+      readyForKyc: completeness.readyForKyc,
+      flags: completeness.flags,
+      linkedinUrl: row.linkedin_url,
+      githubUrl: row.github_url,
+      portfolioUrl: row.portfolio_url,
+      cvState: await inspectStoredCv(row),
+    },
+    children,
+    decided,
+  )
 
+  const returning =
+    'id, status, source, rejection_reason, requested_at, resolved_at, result_payload'
   try {
+    if (latest?.status === CORRECTION_STATUS) {
+      const updated = await pool.query(
+        `UPDATE kyc_verifications
+         SET status = $2,
+             source = $3,
+             rejection_reason = $4,
+             resolved_at = NULL,
+             reviewer_user_id = NULL,
+             reviewed_at = NULL,
+             result_payload = $5::jsonb
+         WHERE id = $1
+         RETURNING ${returning}`,
+        [
+          latest.id,
+          resolved.status,
+          resolved.source,
+          resolved.rejectionReason,
+          JSON.stringify(resolved.payload),
+        ],
+      )
+      return { verification: mapVerification(updated.rows[0]) }
+    }
+
     const inserted = await pool.query(
       `INSERT INTO kyc_verifications
          (aspirant_profile_id, status, source, rejection_reason, resolved_at, result_payload)
-       VALUES ($1, $2, $3, $4, NOW(), $5::jsonb)
-       RETURNING id, status, source, rejection_reason, requested_at, resolved_at, result_payload`,
+       VALUES ($1, $2, $3, $4, NULL, $5::jsonb)
+       RETURNING ${returning}`,
       [
         row.id,
         resolved.status,
@@ -357,7 +399,7 @@ export async function requestInternalFallback(user, id) {
   if (!verification) {
     throw new ProfileError(404, 'NOT_FOUND', 'No se encontró el recurso.')
   }
-  if (!OPEN_STATUSES.includes(verification.status)) {
+  if (verification.status !== 'pendiente') {
     throw new ProfileError(
       422,
       'KYC_NOT_FALLBACK_ELIGIBLE',
@@ -380,9 +422,17 @@ export async function requestInternalFallback(user, id) {
     fallbackRequested: true,
     fallbackSuggested: true,
   }
-  const resolved = applyRules(
-    { status: 'en_revision_interna', source: 'interna', payload: nextPayload },
-    completeness,
+  const resolved = await reviewForm(
+    {
+      readyForKyc: completeness.readyForKyc,
+      flags: completeness.flags,
+      linkedinUrl: row.linkedin_url,
+      githubUrl: row.github_url,
+      portfolioUrl: row.portfolio_url,
+      cvState: await inspectStoredCv(row),
+    },
+    children,
+    { source: 'interna', payload: nextPayload },
   )
 
   const updated = await pool.query(
@@ -390,7 +440,9 @@ export async function requestInternalFallback(user, id) {
      SET status = $3,
          source = $4,
          rejection_reason = $5,
-         resolved_at = NOW(),
+         resolved_at = NULL,
+         reviewer_user_id = NULL,
+         reviewed_at = NULL,
          result_payload = $6::jsonb
      WHERE id = $1 AND aspirant_profile_id = $2
      RETURNING id, status, source, rejection_reason, requested_at, resolved_at, result_payload`,

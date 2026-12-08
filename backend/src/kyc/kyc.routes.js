@@ -3,6 +3,13 @@ import { sendError } from '../http.js'
 import { requireAuth } from '../auth/requireAuth.js'
 import { requireRole } from '../auth/requireRole.js'
 import { ProfileError } from '../profile/errors.js'
+import { cvInlineDisposition } from '../profile/cv.service.js'
+import {
+  decideReview,
+  getReviewCase,
+  listReviewQueue,
+  readReviewCv,
+} from './moderation.service.js'
 import { getOwnKyc, getOwnKycById, requestInternalFallback, requestKyc } from './kyc.service.js'
 
 export const kycRouter = Router()
@@ -13,6 +20,51 @@ function handleKycError(error, res, next) {
   }
   return next(error)
 }
+
+function moderador(handler) {
+  return [
+    requireAuth,
+    requireRole('moderador'),
+    async (req, res, next) => {
+      try {
+        await handler(req, res)
+      } catch (error) {
+        handleKycError(error, res, next)
+      }
+    },
+  ]
+}
+
+kycRouter.get(
+  '/moderador/revisiones',
+  ...moderador(async (_req, res) => {
+    res.json(await listReviewQueue())
+  }),
+)
+
+kycRouter.get(
+  '/moderador/revisiones/:id/hoja-de-vida',
+  ...moderador(async (req, res) => {
+    const file = await readReviewCv(req.params.id)
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', cvInlineDisposition(file.fileName))
+    res.send(file.body)
+  }),
+)
+
+kycRouter.get(
+  '/moderador/revisiones/:id',
+  ...moderador(async (req, res) => {
+    res.json(await getReviewCase(req.params.id))
+  }),
+)
+
+kycRouter.post(
+  '/moderador/revisiones/:id/decision',
+  ...moderador(async (req, res) => {
+    res.json(await decideReview(req.user, req.params.id, req.body))
+  }),
+)
 
 function aspirante(handler) {
   return [

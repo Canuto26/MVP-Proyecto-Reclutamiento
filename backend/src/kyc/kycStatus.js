@@ -5,6 +5,7 @@ export const KYC_ROW_STATUSES = [
   'en_revision_interna',
   'verificado',
   'rechazado',
+  'requiere_correccion',
 ]
 
 export const KYC_SOURCES = ['linkedin', 'github', 'interna', 'mixta']

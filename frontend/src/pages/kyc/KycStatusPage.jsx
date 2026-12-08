@@ -1,13 +1,16 @@
-import { Link, Navigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { KycLayout } from '../../components/kyc/KycLayout.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { ProfileLoadState } from '../../hooks/useAspirantProfile.jsx'
 import { useKyc } from '../../hooks/useKyc.js'
+import { requestKyc } from '../../lib/kyc.js'
 import {
   formatKycWhen,
   isOpenKyc,
   isResolvedKyc,
   KYC_NONE,
+  pathAfterKycRequest,
 } from '../../lib/kycLabels.js'
 
 function stepClass(state) {
@@ -21,8 +24,16 @@ function timelineFor(status, requestedAt) {
   if (status === 'en_revision_interna') {
     return [
       { title: 'Solicitado', meta: requested, state: 'done' },
-      { title: 'Consultando fuentes', meta: 'Sin señal externa o APIs no disponibles', state: 'done' },
-      { title: 'Aplicando reglas', meta: 'Coherencia de perfil y evidencias', state: 'active' },
+      { title: 'Forma aceptada', meta: 'El sistema revisó enlaces, fechas y archivos', state: 'done' },
+      { title: 'En revisión', meta: 'Un moderador lee el contenido', state: 'active' },
+      { title: 'Resultado', meta: 'Pendiente', state: 'idle' },
+    ]
+  }
+  if (status === 'requiere_correccion') {
+    return [
+      { title: 'Solicitado', meta: requested, state: 'done' },
+      { title: 'Requiere corrección', meta: 'Hay que ajustar la forma o el contenido', state: 'active' },
+      { title: 'En revisión', meta: 'Pendiente', state: 'idle' },
       { title: 'Resultado', meta: 'Pendiente', state: 'idle' },
     ]
   }
@@ -36,6 +47,9 @@ function timelineFor(status, requestedAt) {
 
 export function KycStatusPage() {
   const kyc = useKyc()
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState('')
   const status = kyc.data?.kycStatus || KYC_NONE
   const verification = kyc.data?.verification
 
@@ -70,6 +84,41 @@ export function KycStatusPage() {
             ))}
           </ol>
         </div>
+
+        {status === 'requiere_correccion' ? (
+          <div className="banner">
+            <p style={{ whiteSpace: 'pre-line' }}>
+              {verification?.rejectionReason || 'Hay correcciones pendientes.'}
+            </p>
+            <div className="btn-group" style={{ marginTop: 'var(--space-3)' }}>
+              <Button variant="secondary" to="/perfil/editor">
+                Corregir el perfil
+              </Button>
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true)
+                  setActionError('')
+                  try {
+                    const result = await requestKyc({})
+                    const next = pathAfterKycRequest(result.verification?.status)
+                    if (next === '/kyc/estado') await kyc.reload()
+                    else navigate(next)
+                  } catch (err) {
+                    setActionError(err.message || 'No se pudo volver a solicitar.')
+                  } finally {
+                    setBusy(false)
+                  }
+                }}
+              >
+                Volver a solicitar
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {actionError ? <p className="form-error">{actionError}</p> : null}
 
         {showFallback ? (
           <div className="banner">

@@ -123,7 +123,7 @@ function buildFilterClause(filters) {
   if (filters.kycStatus === 'no_solicitado') {
     where.push('k.status IS NULL')
   } else if (filters.kycStatus === 'pendiente') {
-    where.push(`k.status IN ('pendiente', 'en_revision_interna')`)
+    where.push(`k.status IN ('pendiente', 'en_revision_interna', 'requiere_correccion')`)
   } else if (filters.kycStatus) {
     where.push(`k.status = ${add(filters.kycStatus)}`)
   }
