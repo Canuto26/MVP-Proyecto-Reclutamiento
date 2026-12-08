@@ -133,6 +133,27 @@ export function AspirantAnalytics({ aspirants }) {
   )
 }
 
+export function RecruiterSplit({ total }) {
+  return (
+    <section className="rounded-xl border border-[#E2E8F0] bg-white p-6">
+      <h2 className="m-0 text-sm font-semibold text-[#00592D]">Reclutadores</h2>
+      <Link
+        to="/inicio/administrador/reclutadores"
+        style={{ color: '#ffffff' }}
+        className="mt-4 flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#00592D] px-4 text-sm font-semibold no-underline hover:bg-[#00482B] focus-visible:ring-2 focus-visible:ring-[#84BD00] focus-visible:ring-inset focus-visible:outline-none"
+        aria-label={`Abrir Reclutadores, ${total}`}
+      >
+        <span>Reclutadores</span>
+        <span className="tabular-nums">{total}</span>
+        <ChevronRight className="size-4" aria-hidden="true" />
+      </Link>
+      <p className="m-0 mt-3 text-sm text-[#64748B]">
+        Abre la caracterización de las empresas: tipo de organización y zona.
+      </p>
+    </section>
+  )
+}
+
 export function RecruiterAnalytics({ recruiters }) {
   const orgType = counted(
     recruiters.orgType,

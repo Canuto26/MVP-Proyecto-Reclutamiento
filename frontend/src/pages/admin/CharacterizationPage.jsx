@@ -12,7 +12,13 @@ import { cn } from '../../lib/cn.js'
 import { ACADEMIC_LABELS } from '../../lib/profileLabels.js'
 import { ChartCard, ColumnChart } from './analytics/Charts.jsx'
 import { registrationColumns, totalOf } from './analytics/format.js'
-import { AcademicSplit, AspirantAnalytics, GraduateCuts, RecruiterAnalytics } from './analytics/panels.jsx'
+import {
+  AcademicSplit,
+  AspirantAnalytics,
+  GraduateCuts,
+  RecruiterAnalytics,
+  RecruiterSplit,
+} from './analytics/panels.jsx'
 import '../../styles/analytics.css'
 
 const segment = cva('rounded-lg px-3 py-1.5 text-sm font-semibold', {
@@ -28,6 +34,7 @@ const TABS = [
   { to: '/inicio/administrador', label: 'General', end: true },
   { to: '/inicio/administrador/estudiante', label: 'Estudiantes', end: false },
   { to: '/inicio/administrador/egresado', label: 'Egresados', end: false },
+  { to: '/inicio/administrador/reclutadores', label: 'Reclutadores', end: false },
 ]
 
 function useCharacterization(academicStatus, enabled = true) {
@@ -231,6 +238,33 @@ export function CharacterizationGroupPage() {
   )
 }
 
+export function CharacterizationRecruitersPage() {
+  const { detail, error } = useCharacterization(null)
+  const recruiters = detail?.recruiters
+
+  return (
+    <Shell wide nav={<AdminNav back />}>
+      <div className="analytics-root flex flex-col gap-4">
+        <AnalyticsTabs />
+        <header>
+          <Crumb current="Reclutadores" />
+          <h1 className="m-0 text-2xl font-semibold text-[#00592D]">Analítica de Reclutadores</h1>
+        </header>
+        <StatusLine error={error} ready={Boolean(recruiters)} loading="Cargando la caracterización." />
+        {recruiters ? (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <KpiCard label="Total reclutadores" value={recruiters.total} icon={Building2} />
+              <KpiCard label="Intereses registrados" value={detail.interests.total} icon={Handshake} />
+            </div>
+            <RecruiterAnalytics recruiters={recruiters} />
+          </>
+        ) : null}
+      </div>
+    </Shell>
+  )
+}
+
 export function CharacterizationPage() {
   const { detail, error } = useCharacterization(null)
   const aspirants = detail?.aspirants
@@ -255,6 +289,7 @@ export function CharacterizationPage() {
             </div>
             <AcademicSplit items={academicItems(aspirants)} />
             <AspirantAnalytics aspirants={aspirants} />
+            <RecruiterSplit total={recruiters.total} />
             <RecruiterAnalytics recruiters={recruiters} />
           </>
         ) : null}
