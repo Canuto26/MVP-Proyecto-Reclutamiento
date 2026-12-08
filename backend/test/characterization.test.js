@@ -21,6 +21,11 @@ const secretNote = `nota secreta ${stamp}`
 const zoneName = `Zona Caracterizacion ${stamp}`
 const competencyName = `Competencia Caracterizacion ${stamp}`
 const specialtyName = `Especialidad Caracterizacion ${stamp}`
+const certificationName = `Certificacion Caracterizacion ${stamp}`
+const experienceTitle = `Cargo Caracterizacion ${stamp}`
+const demandedName = `Demanda Caracterizacion ${stamp}`
+const secretIssuer = `Emisor Secreto ${stamp}`
+const secretOrganization = `Organizacion Secreta ${stamp}`
 
 let server
 let baseUrl
@@ -138,6 +143,30 @@ describe('Caracterización del administrador', { concurrency: false }, () => {
        VALUES ($1, $2, $3)`,
       [company.rows[0].id, profile.rows[0].id, secretNote],
     )
+    await pool.query(
+      `INSERT INTO certifications (aspirant_profile_id, name, issuer, year_earned, evidence_url)
+       VALUES ($1, $2, $3, 2024, $4)`,
+      [profile.rows[0].id, certificationName, secretIssuer, secretUrl],
+    )
+    await pool.query(
+      `INSERT INTO work_experiences (aspirant_profile_id, title, organization, start_date, description)
+       VALUES ($1, $2, $3, '2024-01-01', $4)`,
+      [profile.rows[0].id, experienceTitle, secretOrganization, secretNote],
+    )
+    const search = await pool.query(
+      `INSERT INTO recruiter_searches (
+         recruiter_profile_id, specialty, work_modality, availability_status,
+         requires_experience, requires_certification
+       )
+       VALUES ($1, $2, 'remoto', 'disponible', FALSE, FALSE)
+       RETURNING id`,
+      [company.rows[0].id, specialtyName],
+    )
+    await pool.query(
+      `INSERT INTO recruiter_search_competencies (search_id, name, level)
+       VALUES ($1, $2, 'basico')`,
+      [search.rows[0].id, demandedName],
+    )
 
     const afterData = await request('/api/v1/admin/caracterizacion', { token: adminToken })
     assert.equal(afterData.status, 200)
@@ -160,8 +189,21 @@ describe('Caracterización del administrador', { concurrency: false }, () => {
     assert.equal(countOf(data.recruiters.orgType, 'startup'), countOf(base.recruiters.orgType, 'startup') + 1)
     assert.equal(named(data.recruiters.zones, zoneName), 1)
     assert.equal(data.interests.total, base.interests.total + 1)
+    assert.equal(data.trends, undefined)
 
-    for (const secret of [secretName, secretCompany, aspEmail, recEmail, adminEmail, secretUrl, secretFile, secretNote]) {
+    const secrets = [
+      secretName,
+      secretCompany,
+      aspEmail,
+      recEmail,
+      adminEmail,
+      secretUrl,
+      secretFile,
+      secretNote,
+      secretIssuer,
+      secretOrganization,
+    ]
+    for (const secret of secrets) {
       assert.equal(text.includes(secret), false, secret)
     }
 
@@ -174,17 +216,27 @@ describe('Caracterización del administrador', { concurrency: false }, () => {
     assert.equal(named(egresados.data.aspirants.competencies, competencyName), 1)
     assert.ok(egresados.data.interests.total >= 1)
     assert.ok(egresados.data.interests.total <= data.interests.total)
+    assert.equal(named(egresados.data.trends.certifications, certificationName), 1)
+    assert.equal(named(egresados.data.trends.experiences, experienceTitle), 1)
+    assert.equal(named(egresados.data.trends.demandedCompetencies, demandedName), 1)
+    assert.equal(Number.isInteger(egresados.data.trends.compatibilityAverage), true)
+    assert.ok(egresados.data.trends.compatibilityAverage >= 0)
+    assert.ok(egresados.data.trends.compatibilityAverage <= 100)
 
     const estudiantes = await request('/api/v1/admin/caracterizacion?academicStatus=estudiante', { token: adminToken })
     assert.equal(estudiantes.status, 200)
     assert.equal(named(estudiantes.data.aspirants.specialties, specialtyName), 0)
     assert.equal(named(estudiantes.data.aspirants.competencies, competencyName), 0)
+    assert.equal(named(estudiantes.data.trends.certifications, certificationName), 0)
+    assert.equal(named(estudiantes.data.trends.experiences, experienceTitle), 0)
+    assert.equal(named(estudiantes.data.trends.demandedCompetencies, demandedName), 1)
+    assert.equal(Number.isInteger(estudiantes.data.trends.compatibilityAverage), true)
 
     const invalid = await request('/api/v1/admin/caracterizacion?academicStatus=administrador', { token: adminToken })
     assert.equal(invalid.status, 400)
 
     const filteredText = JSON.stringify(egresados.data)
-    for (const secret of [secretName, secretCompany, aspEmail, recEmail, adminEmail, secretUrl, secretFile, secretNote]) {
+    for (const secret of secrets) {
       assert.equal(filteredText.includes(secret), false, secret)
     }
   })

@@ -6,6 +6,43 @@ export const GOLD = '#EAB308'
 export const CORAL = '#DC2626'
 export const MUTED = '#94A3B8'
 
+const GREEN_STOPS = ['#00592D', '#1B6B32', '#3F7A16', '#65A30D', '#84BD00', '#A8D12A', '#C5E36A']
+
+function mixHex(from, to, amount) {
+  const channel = (hex, offset) => Number.parseInt(hex.slice(offset, offset + 2), 16)
+  const mixed = [1, 3, 5].map((offset) => {
+    const start = channel(from, offset)
+    const end = channel(to, offset)
+    return Math.round(start + (end - start) * amount)
+      .toString(16)
+      .padStart(2, '0')
+  })
+  return `#${mixed.join('')}`
+}
+
+export function greenShade(amount) {
+  const t = Math.min(1, Math.max(0, amount))
+  const scaled = t * (GREEN_STOPS.length - 1)
+  const index = Math.min(Math.floor(scaled), GREEN_STOPS.length - 2)
+  return mixHex(GREEN_STOPS[index], GREEN_STOPS[index + 1], scaled - index)
+}
+
+export function shadeMonoSeries(items) {
+  if (!items?.length) return items || []
+  const colored = items.filter((item) => item.fill && item.fill.toLowerCase() !== MUTED.toLowerCase())
+  const fills = new Set(colored.map((item) => item.fill.toLowerCase()))
+  if (fills.size !== 1) return items
+  const counts = colored.map((item) => Number(item.count) || 0)
+  const max = Math.max(...counts)
+  const min = Math.min(...counts)
+  return items.map((item) => {
+    if (!item.fill || item.fill.toLowerCase() === MUTED.toLowerCase()) return item
+    const count = Number(item.count) || 0
+    const amount = max === min ? 0 : (max - count) / (max - min)
+    return { ...item, fill: greenShade(amount) }
+  })
+}
+
 export function totalOf(items) {
   return (items || []).reduce((sum, item) => sum + (Number(item.count) || 0), 0)
 }

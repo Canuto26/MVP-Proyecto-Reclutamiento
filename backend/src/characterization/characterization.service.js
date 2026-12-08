@@ -1,5 +1,7 @@
 import { PROGRAMA_FIJO } from '../auth/auth.service.js'
+import { compatibilityIndex } from '../dashboard/compatibility.js'
 import { pool } from '../db.js'
+import { PROFILE_KYC_NONE } from '../kyc/kycStatus.js'
 import { BOGOTA_TIME_ZONE, EMPLOYMENT_STATUSES, SECTORS } from '../profile/graduateFields.js'
 
 const ACADEMIC = ['estudiante', 'egresado']
@@ -134,6 +136,114 @@ async function graduateReport() {
       month: monthSlice,
       history: historySlice,
     },
+  }
+}
+
+async function groupTrends(academicStatus) {
+  const [certifications, experiences, demanded, profiles, searches] = await Promise.all([
+    pool.query(
+      `SELECT MIN(btrim(certs.name)) AS name,
+              COUNT(DISTINCT certs.aspirant_profile_id)::int AS count
+       FROM certifications certs
+       JOIN aspirant_profiles profiles ON profiles.id = certs.aspirant_profile_id
+       WHERE btrim(certs.name) <> ''
+         AND profiles.academic_status = $1
+       GROUP BY lower(btrim(certs.name))
+       ORDER BY count DESC, name ASC`,
+      [academicStatus],
+    ),
+    pool.query(
+      `SELECT MIN(btrim(experiences.title)) AS name,
+              COUNT(DISTINCT experiences.aspirant_profile_id)::int AS count
+       FROM work_experiences experiences
+       JOIN aspirant_profiles profiles ON profiles.id = experiences.aspirant_profile_id
+       WHERE btrim(experiences.title) <> ''
+         AND profiles.academic_status = $1
+       GROUP BY lower(btrim(experiences.title))
+       ORDER BY count DESC, name ASC`,
+      [academicStatus],
+    ),
+    pool.query(
+      `SELECT MIN(btrim(competencies.name)) AS name,
+              COUNT(DISTINCT searches.recruiter_profile_id)::int AS count
+       FROM recruiter_search_competencies competencies
+       JOIN recruiter_searches searches ON searches.id = competencies.search_id
+       WHERE btrim(competencies.name) <> ''
+       GROUP BY lower(btrim(competencies.name))
+       ORDER BY count DESC, name ASC`,
+    ),
+    pool.query(
+      `SELECT profiles.primary_specialty,
+              COALESCE(latest.status, $2) AS kyc_status,
+              (SELECT COUNT(*)::int FROM work_experiences experiences
+                WHERE experiences.aspirant_profile_id = profiles.id) AS exp_count,
+              (SELECT COUNT(*)::int FROM certifications certs
+                WHERE certs.aspirant_profile_id = profiles.id) AS cert_count,
+              COALESCE(
+                (SELECT array_agg(btrim(competencies.name))
+                 FROM aspirant_competencies competencies
+                 WHERE competencies.aspirant_profile_id = profiles.id
+                   AND btrim(competencies.name) <> ''),
+                ARRAY[]::varchar[]
+              ) AS skills
+       FROM aspirant_profiles profiles
+       LEFT JOIN LATERAL (
+         SELECT status
+         FROM kyc_verifications
+         WHERE aspirant_profile_id = profiles.id
+         ORDER BY requested_at DESC, id DESC
+         LIMIT 1
+       ) latest ON TRUE
+       WHERE profiles.academic_status = $1`,
+      [academicStatus, PROFILE_KYC_NONE],
+    ),
+    pool.query(
+      `SELECT searches.specialty,
+              searches.requires_experience,
+              searches.requires_certification,
+              COALESCE(
+                json_agg(json_build_object('name', btrim(competencies.name)))
+                  FILTER (WHERE competencies.id IS NOT NULL AND btrim(competencies.name) <> ''),
+                '[]'::json
+              ) AS competencies
+       FROM recruiter_searches searches
+       LEFT JOIN recruiter_search_competencies competencies
+         ON competencies.search_id = searches.id
+       GROUP BY searches.id`,
+    ),
+  ])
+
+  const searchList = searches.rows.map((row) => ({
+    specialty: row.specialty,
+    requiresExperience: row.requires_experience,
+    requiresCertification: row.requires_certification,
+    competencies: Array.isArray(row.competencies) ? row.competencies : [],
+  }))
+
+  let compatibilityAverage = null
+  if (searchList.length > 0 && profiles.rows.length > 0) {
+    const means = profiles.rows.map((row) => {
+      const profile = {
+        primarySpecialty: row.primary_specialty,
+        competencyNames: row.skills || [],
+        experienceCount: Number(row.exp_count) || 0,
+        certificationCount: Number(row.cert_count) || 0,
+        kycStatus: row.kyc_status || PROFILE_KYC_NONE,
+      }
+      const total = searchList.reduce((sum, search) => {
+        return sum + compatibilityIndex({ search, profile }).score
+      }, 0)
+      return total / searchList.length
+    })
+    const mean = means.reduce((sum, value) => sum + value, 0) / means.length
+    compatibilityAverage = Math.round(mean)
+  }
+
+  return {
+    certifications: namedCounts(certifications.rows),
+    experiences: namedCounts(experiences.rows),
+    demandedCompetencies: namedCounts(demanded.rows),
+    compatibilityAverage,
   }
 }
 
@@ -283,6 +393,10 @@ export async function getCharacterization(academicStatus = null) {
   ])
 
   const links = published.rows[0]
+  const [trends, graduates] = await Promise.all([
+    academicStatus ? groupTrends(academicStatus) : null,
+    academicStatus === 'egresado' ? graduateReport() : null,
+  ])
 
   return {
     program: PROGRAMA_FIJO,
@@ -313,6 +427,7 @@ export async function getCharacterization(academicStatus = null) {
     interests: {
       total: interests.rows[0].count,
     },
-    ...(academicStatus === 'egresado' ? { graduates: await graduateReport() } : {}),
+    ...(trends ? { trends } : {}),
+    ...(graduates ? { graduates } : {}),
   }
 }

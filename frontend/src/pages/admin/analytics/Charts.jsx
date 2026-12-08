@@ -12,7 +12,7 @@ import {
   YAxis,
 } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card.jsx'
-import { MUTED, percentOf } from './format.js'
+import { MUTED, greenShade, percentOf, shadeMonoSeries } from './format.js'
 
 function CleanTooltip({ active, payload }) {
   if (!active || !payload?.length) return null
@@ -96,11 +96,12 @@ export function DonutChart({ items, total }) {
 }
 
 export function HorizontalBars({ items, scroll = false }) {
-  const height = Math.max(items.length * 36, 120)
+  const shaded = shadeMonoSeries(items)
+  const height = Math.max(shaded.length * 36, 120)
   const chart = (
     <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={items} layout="vertical" margin={{ top: 0, right: 36, bottom: 0, left: 0 }}>
+        <BarChart data={shaded} layout="vertical" margin={{ top: 0, right: 36, bottom: 0, left: 0 }}>
           <XAxis type="number" hide />
           <YAxis
             type="category"
@@ -113,7 +114,7 @@ export function HorizontalBars({ items, scroll = false }) {
           />
           <Tooltip content={<CleanTooltip />} cursor={{ fill: '#F8FAFC' }} />
           <Bar dataKey="count" radius={[0, 8, 8, 0]} barSize={12} isAnimationActive={false}>
-            {items.map((item) => (
+            {shaded.map((item) => (
               <Cell key={item.label} fill={item.fill || MUTED} />
             ))}
             <LabelList
@@ -127,15 +128,16 @@ export function HorizontalBars({ items, scroll = false }) {
       </ResponsiveContainer>
     </div>
   )
-  if (!scroll || items.length <= 7) return chart
+  if (!scroll || shaded.length <= 7) return chart
   return <div className="max-h-[280px] overflow-y-auto pr-1">{chart}</div>
 }
 
 export function ColumnChart({ items }) {
+  const shaded = shadeMonoSeries(items)
   return (
     <div className="h-60">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={items} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
+        <BarChart data={shaded} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
           <XAxis
             dataKey="short"
             axisLine={false}
@@ -146,7 +148,7 @@ export function ColumnChart({ items }) {
           <YAxis allowDecimals={false} axisLine={false} tickLine={false} width={28} tick={{ fill: '#94A3B8', fontSize: 12 }} />
           <Tooltip content={<CleanTooltip />} cursor={{ fill: '#F8FAFC' }} />
           <Bar dataKey="count" radius={[8, 8, 0, 0]} maxBarSize={36} isAnimationActive={false}>
-            {items.map((item) => (
+            {shaded.map((item) => (
               <Cell key={item.label} fill={item.fill || '#00592D'} />
             ))}
           </Bar>
@@ -157,10 +159,15 @@ export function ColumnChart({ items }) {
 }
 
 export function ProgressList({ items, total }) {
+  const counts = items.map((item) => Number(item.count) || 0)
+  const max = counts.length ? Math.max(...counts) : 0
+  const min = counts.length ? Math.min(...counts) : 0
   return (
     <ul className="m-0 flex list-none flex-col gap-4 p-0">
       {items.map((item) => {
-        const pct = percentOf(item.count, total)
+        const count = Number(item.count) || 0
+        const pct = percentOf(count, total)
+        const amount = max === min ? 0 : (max - count) / (max - min)
         return (
           <li key={item.label}>
             <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
@@ -171,7 +178,7 @@ export function ProgressList({ items, total }) {
               </span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-[#E2E8F0]">
-              <div className="h-full rounded-full bg-[#00592D]" style={{ width: `${pct}%` }} />
+              <div className="h-full rounded-full" style={{ width: `${pct}%`, background: greenShade(amount) }} />
             </div>
           </li>
         )

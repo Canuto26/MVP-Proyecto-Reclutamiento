@@ -16,6 +16,7 @@ import {
   AcademicSplit,
   AspirantAnalytics,
   GraduateCuts,
+  GroupTrends,
   RecruiterAnalytics,
   RecruiterSplit,
 } from './analytics/panels.jsx'
@@ -233,6 +234,7 @@ export function CharacterizationGroupPage() {
             <AspirantAnalytics aspirants={aspirants} />
           </>
         ) : null}
+        {ready ? <GroupTrends trends={detail.trends} /> : null}
       </div>
     </Shell>
   )

@@ -133,6 +133,55 @@ export function AspirantAnalytics({ aspirants }) {
   )
 }
 
+function rankingBars(items) {
+  return (items || []).map((item) => ({
+    label: item.name,
+    count: Number(item.count) || 0,
+    fill: GREEN,
+  }))
+}
+
+export function GroupTrends({ trends }) {
+  if (!trends) return null
+  const certifications = rankingBars(trends.certifications)
+  const experiences = rankingBars(trends.experiences)
+  const demanded = rankingBars(trends.demandedCompetencies)
+  const average = trends.compatibilityAverage
+
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <ChartCard
+        title="Certificaciones"
+        empty={certifications.length === 0}
+        emptyLabel="Sin certificaciones registradas."
+      >
+        <HorizontalBars items={certifications} scroll />
+      </ChartCard>
+      <ChartCard
+        title="Experiencias"
+        empty={experiences.length === 0}
+        emptyLabel="Sin experiencias registradas."
+      >
+        <HorizontalBars items={experiences} scroll />
+      </ChartCard>
+      <ChartCard
+        title="Competencias demandadas"
+        empty={demanded.length === 0}
+        emptyLabel="Sin competencias en las búsquedas."
+      >
+        <HorizontalBars items={demanded} scroll />
+      </ChartCard>
+      <ChartCard
+        title="Compatibilidad promedio"
+        empty={average == null}
+        emptyLabel="Sin búsqueda guardada."
+      >
+        <p className="m-0 text-3xl font-semibold tabular-nums text-[#00592D]">{average}%</p>
+      </ChartCard>
+    </div>
+  )
+}
+
 export function RecruiterSplit({ total }) {
   return (
     <section className="rounded-xl border border-[#E2E8F0] bg-white p-6">
