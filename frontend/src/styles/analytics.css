@@ -1,0 +1,17 @@
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@source "../pages/admin";
+@source "../components/ui/card.jsx";
+
+.analytics-root {
+  background: #f8fafc;
+  margin: calc(var(--space-6) * -1) calc(var(--space-5) * -1) calc(var(--space-8) * -1);
+  padding: var(--space-6) var(--space-5) var(--space-8);
+}
+
+.analytics-root :is(h1, h2, h3) {
+  font-family: var(--font-body);
+}

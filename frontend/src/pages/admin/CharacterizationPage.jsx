@@ -1,288 +1,110 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Building2, ChevronRight, GraduationCap, Handshake, Users } from 'lucide-react'
+import { cva } from 'class-variance-authority'
+import { Link, NavLink, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
+import { Card } from '../../components/ui/card.jsx'
 import { fetchCharacterization } from '../../lib/characterization.js'
 import { logoutAccount } from '../../lib/auth.js'
-import { kycBadgeLabel } from '../../lib/kycLabels.js'
-import {
-  ACADEMIC_LABELS,
-  ORG_TYPE_OPTIONS,
-  availabilityLabel,
-  employmentLabel,
-  modalityLabel,
-  sectorLabel,
-} from '../../lib/profileLabels.js'
+import { cn } from '../../lib/cn.js'
+import { ACADEMIC_LABELS } from '../../lib/profileLabels.js'
+import { ChartCard, ColumnChart } from './analytics/Charts.jsx'
+import { registrationColumns, totalOf } from './analytics/format.js'
+import { AcademicSplit, AspirantAnalytics, GraduateCuts, RecruiterAnalytics } from './analytics/panels.jsx'
+import '../../styles/analytics.css'
 
-function optionLabel(options, value) {
-  return options.find((item) => item.value === value)?.label || value
+const segment = cva('rounded-lg px-3 py-1.5 text-sm font-semibold', {
+  variants: {
+    active: {
+      true: 'bg-[#00592D] text-white',
+      false: 'bg-transparent text-[#1E293B] hover:text-[#00592D]',
+    },
+  },
+})
+
+const TABS = [
+  { to: '/inicio/administrador', label: 'General', end: true },
+  { to: '/inicio/administrador/estudiante', label: 'Estudiantes', end: false },
+  { to: '/inicio/administrador/egresado', label: 'Egresados', end: false },
+]
+
+function useCharacterization(academicStatus, enabled = true) {
+  const [detail, setDetail] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!enabled) return undefined
+    let cancelled = false
+    setError('')
+    fetchCharacterization(academicStatus || undefined)
+      .then((payload) => {
+        if (!cancelled) setDetail(payload)
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || 'No se pudo cargar la caracterización.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [academicStatus, enabled])
+
+  return { detail, error }
 }
 
-function plainLabel(value, lookup) {
-  if (value === 'sin_dato') return 'Sin dato'
-  return lookup(value)
-}
-
-function totalOf(items) {
-  return items.reduce((sum, item) => sum + (Number(item.count) || 0), 0)
-}
-
-function SectionTitle({ title, total, onHelp, helpOpen = false }) {
+function AnalyticsTabs() {
   return (
-    <div className="char-section__head">
-      <div className="char-section__title">
-        <h2>{title}</h2>
-        {onHelp ? (
-          <button
-            type="button"
-            className="char-help"
-            aria-expanded={helpOpen}
-            aria-label={`Ayuda: ${title}`}
-            onClick={onHelp}
-          >
-            ?
-          </button>
-        ) : null}
-      </div>
-      <p className="char-section__total">{total}</p>
-    </div>
-  )
-}
-
-function BarChart({ items, onItem }) {
-  const max = Math.max(1, ...items.map((item) => Number(item.count) || 0))
-  return (
-    <ul className="char-bars">
-      {items.map((item) => {
-        const count = Number(item.count) || 0
-        const body = (
-          <>
-            <div className="char-bars__meta">
-              <span>{item.label}</span>
-              <strong>{count}</strong>
-            </div>
-            <div className="char-bars__track">
-              <div className="char-bars__fill" style={{ width: `${(count / max) * 100}%` }} />
-            </div>
-          </>
-        )
-        return (
-          <li key={item.key || item.label}>
-            {item.to ? (
-              <Link to={item.to} className="char-bars__button">
-                {body}
-              </Link>
-            ) : onItem ? (
-              <button type="button" className="char-bars__button" onClick={() => onItem(item)}>
-                {body}
-              </button>
-            ) : (
-              body
-            )}
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-function namedBars(items, missingLabel, missingCount) {
-  return [
-    { label: missingLabel, count: missingCount },
-    ...items.map((item) => ({ label: item.name, count: item.count })),
-  ]
-}
-
-function monthLabel(value) {
-  const [year, month] = String(value).split('-')
-  const date = new Date(Date.UTC(Number(year), Number(month) - 1, 1))
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-}
-
-function GraduateCuts({ graduates }) {
-  const [cut, setCut] = useState('mes')
-  const slice = cut === 'mes' ? graduates.characterization.month : graduates.characterization.history
-  const registrations =
-    cut === 'mes' ? graduates.registrations.month : graduates.registrations.history
-  const yearItems = [
-    ...slice.graduationYears.map((item) => ({
-      label: String(item.year),
-      count: item.count,
-    })),
-    ...(slice.graduationYearMissing
-      ? [{ label: 'Sin año', count: slice.graduationYearMissing }]
-      : []),
-  ]
-
-  return (
-    <>
-      <div className="btn-group">
-        <Button type="button" variant={cut === 'mes' ? 'primary' : 'secondary'} onClick={() => setCut('mes')}>
-          Mes en curso
-        </Button>
-        <Button
-          type="button"
-          variant={cut === 'historico' ? 'primary' : 'secondary'}
-          onClick={() => setCut('historico')}
+    <nav aria-label="Vistas de analítica" className="mb-6 flex gap-1 border-b border-[#E2E8F0]">
+      {TABS.map((tab) => (
+        <NavLink
+          key={tab.to}
+          to={tab.to}
+          end={tab.end}
+          className={({ isActive }) =>
+            cn(
+              '-mb-px border-b-2 px-3 py-2 text-sm font-semibold no-underline',
+              isActive
+                ? 'border-[#00592D] text-[#00592D]'
+                : 'border-transparent text-[#64748B] hover:text-[#00592D]',
+            )
+          }
         >
-          Histórico
-        </Button>
-      </div>
-      <section className="char-section">
-        <SectionTitle
-          title={cut === 'mes' ? 'Registros del mes' : 'Registros históricos'}
-          total={cut === 'mes' ? registrations : totalOf(registrations)}
-        />
-        <p className="hint">Cuentas de egresados según el mes en que se crearon en la plataforma.</p>
-        {cut === 'historico' && registrations.length > 0 ? (
-          <BarChart
-            items={registrations.map((item) => ({
-              label: monthLabel(item.month),
-              count: item.count,
-            }))}
-          />
-        ) : null}
-        {cut === 'historico' && registrations.length === 0 ? (
-          <p className="muted">Sin registros históricos.</p>
-        ) : null}
-      </section>
-      <section className="char-section">
-        <SectionTitle title="Año de grado" total={totalOf(yearItems)} />
-        {yearItems.length === 0 ? (
-          <p className="muted">Sin año de grado registrado.</p>
-        ) : (
-          <BarChart items={yearItems} />
-        )}
-      </section>
-      <section className="char-section">
-        <SectionTitle title="Situación laboral" total={totalOf(slice.employment)} />
-        <BarChart
-          items={slice.employment.map((item) => ({
-            label: plainLabel(item.key, employmentLabel),
-            count: item.count,
-          }))}
-        />
-      </section>
-      <section className="char-section">
-        <SectionTitle title="Sector" total={totalOf(slice.sectors)} />
-        <BarChart
-          items={slice.sectors.map((item) => ({
-            label: plainLabel(item.key, sectorLabel),
-            count: item.count,
-          }))}
-        />
-      </section>
-      <section className="char-section">
-        <SectionTitle title="Tecnologías" total={totalOf(slice.technologies)} />
-        {slice.technologies.length === 0 ? (
-          <p className="muted">Sin tecnologías registradas.</p>
-        ) : (
-          <BarChart
-            items={slice.technologies.map((item) => ({
-              label: item.name,
-              count: item.count,
-            }))}
-          />
-        )}
-      </section>
-    </>
+          {tab.label}
+        </NavLink>
+      ))}
+    </nav>
   )
 }
 
-function GroupSections({ status, detail }) {
-  const aspirants = detail.aspirants
-  const title = ACADEMIC_LABELS[status] || status
-
+function Crumb({ current }) {
   return (
-    <>
-            <SectionTitle title={title} total={aspirants.total} />
-            {status === 'egresado' && detail.graduates ? <GraduateCuts graduates={detail.graduates} /> : null}
-            <section className="char-section">
-              <SectionTitle title="Disponibilidad" total={totalOf(aspirants.availability)} />
-              <BarChart
-                items={aspirants.availability.map((item) => ({
-                  label: plainLabel(item.key, availabilityLabel),
-                  count: item.count,
-                }))}
-              />
-            </section>
-            <section className="char-section">
-              <SectionTitle title="Modalidad" total={totalOf(aspirants.modality)} />
-              <BarChart
-                items={aspirants.modality.map((item) => ({
-                  label: plainLabel(item.key, modalityLabel),
-                  count: item.count,
-                }))}
-              />
-            </section>
-            <section className="char-section">
-              <SectionTitle
-                title="Especialidad"
-                total={aspirants.specialtyMissing + totalOf(aspirants.specialties)}
-              />
-              {aspirants.total === 0 ? (
-                <p className="muted">Ningún perfil tiene especialidad registrada.</p>
-              ) : (
-                <BarChart items={namedBars(aspirants.specialties, 'Sin especialidad', aspirants.specialtyMissing)} />
-              )}
-            </section>
-            <section className="char-section">
-              <SectionTitle title="Completitud de perfil" total={totalOf(aspirants.completeness)} />
-              <BarChart
-                items={aspirants.completeness.map((item) => ({
-                  label: `${item.pct} %`,
-                  count: item.count,
-                }))}
-              />
-            </section>
-            <section className="char-section">
-              <SectionTitle title="Verificación" total={totalOf(aspirants.kyc)} />
-              <BarChart
-                items={aspirants.kyc.map((item) => ({
-                  label: kycBadgeLabel(item.key),
-                  count: item.count,
-                }))}
-              />
-            </section>
-            <section className="char-section">
-              <SectionTitle
-                title="Enlaces y hoja de vida"
-                total={
-                  aspirants.published.linkedin
-                  + aspirants.published.github
-                  + aspirants.published.portfolio
-                  + aspirants.published.cv
-                }
-              />
-              <BarChart
-                items={[
-                  { label: 'LinkedIn', count: aspirants.published.linkedin },
-                  { label: 'GitHub', count: aspirants.published.github },
-                  { label: 'Portafolio', count: aspirants.published.portfolio },
-                  { label: 'Hoja de vida', count: aspirants.published.cv },
-                ]}
-              />
-            </section>
-            <section className="char-section">
-              <SectionTitle title="Competencias" total={totalOf(aspirants.competencies)} />
-              {aspirants.competencies.length === 0 ? (
-                <p className="muted">Ningún perfil tiene competencias registradas.</p>
-              ) : (
-                <BarChart
-                  items={aspirants.competencies.map((item) => ({
-                    label: item.name,
-                    count: item.count,
-                  }))}
-                />
-              )}
-            </section>
-            <section className="char-section">
-              <SectionTitle title="Intereses" total={detail.interests.total} />
-            </section>
-    </>
+    <nav aria-label="Miga de pan" className="mb-2 flex items-center gap-1 text-sm">
+      <Link to="/inicio/administrador" className="text-[#64748B] no-underline hover:text-[#00592D]">
+        General
+      </Link>
+      <ChevronRight className="size-3.5 text-[#94A3B8]" aria-hidden="true" />
+      <span className="font-medium text-[#1E293B]">{current}</span>
+    </nav>
   )
+}
+
+function KpiCard({ label, value, icon: Icon }) {
+  return (
+    <Card className="p-6">
+      <div className="flex items-start justify-between gap-3">
+        <p className="m-0 text-sm font-medium text-[#64748B]">{label}</p>
+        <Icon className="size-4 text-[#65A30D]" aria-hidden="true" />
+      </div>
+      <p className="m-0 mt-3 text-3xl font-semibold tabular-nums text-[#00592D]">{value}</p>
+    </Card>
+  )
+}
+
+function StatusLine({ error, ready, loading }) {
+  if (error) return <p className="m-0 text-sm text-[#DC2626]">{error}</p>
+  if (!ready) return <p className="m-0 text-sm text-[#64748B]">{loading}</p>
+  return null
 }
 
 function AdminNav({ back = false }) {
@@ -308,220 +130,135 @@ function AdminNav({ back = false }) {
   )
 }
 
+function academicItems(aspirants) {
+  return aspirants.academicStatus.map((item) => ({
+    key: item.key,
+    label: ACADEMIC_LABELS[item.key] || item.key,
+    count: item.count,
+  }))
+}
+
 export function CharacterizationGroupPage() {
   const { academicStatus } = useParams()
   const valid = academicStatus === 'estudiante' || academicStatus === 'egresado'
-  const [detail, setDetail] = useState(null)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!valid) return undefined
-    let cancelled = false
-    fetchCharacterization(academicStatus)
-      .then((payload) => {
-        if (!cancelled) setDetail(payload)
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message || 'No se pudo cargar la caracterización.')
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [academicStatus, valid])
+  const { detail, error } = useCharacterization(valid ? academicStatus : null, valid)
+  const [cut, setCut] = useState('mes')
+  const ready = detail?.academicStatus === academicStatus
+  const title = ACADEMIC_LABELS[academicStatus]
 
   if (!valid) return <Navigate to="/inicio/administrador" replace />
 
-  const title = ACADEMIC_LABELS[academicStatus]
-  const ready = detail?.academicStatus === academicStatus
+  const aspirants = ready ? detail.aspirants : null
+  const graduates = ready && academicStatus === 'egresado' ? detail.graduates : null
+  const slice = graduates
+    ? cut === 'mes'
+      ? graduates.characterization.month
+      : graduates.characterization.history
+    : null
+  const history = graduates?.registrations.history || []
+  const accumulated = totalOf(history)
 
   return (
     <Shell wide nav={<AdminNav back />}>
-      <p className="screen-tag">Caracterización</p>
-      <h1>{title}</h1>
-      <p className="muted">Conteos de este grupo dentro del programa.</p>
-      {error ? <p className="field__error">{error}</p> : null}
-      {!ready && !error ? <p className="muted">Cargando la caracterización.</p> : null}
-      {ready ? <GroupSections status={academicStatus} detail={detail} /> : null}
+      <div className="analytics-root flex flex-col gap-4">
+        <AnalyticsTabs />
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <Crumb current={title} />
+            <h1 className="m-0 text-2xl font-semibold text-[#00592D]">
+              {academicStatus === 'egresado' ? 'Analítica de Egresados' : 'Analítica de Estudiantes'}
+            </h1>
+          </div>
+          {academicStatus === 'egresado' ? (
+            <div className="flex flex-col items-start gap-1">
+              <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1" role="group" aria-label="Corte de egresados">
+                <button type="button" className={segment({ active: cut === 'mes' })} onClick={() => setCut('mes')}>
+                  Mes en curso
+                </button>
+                <button type="button" className={segment({ active: cut === 'historico' })} onClick={() => setCut('historico')}>
+                  Histórico
+                </button>
+              </div>
+              <p className="m-0 text-xs text-[#64748B]">Hora de Bogotá</p>
+            </div>
+          ) : null}
+        </header>
+
+        <StatusLine error={error} ready={ready} loading="Cargando la caracterización." />
+
+        {aspirants && academicStatus === 'estudiante' ? (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <KpiCard label="Total estudiantes" value={aspirants.total} icon={Users} />
+              <KpiCard label="Intereses en estudiantes" value={detail.interests.total} icon={Handshake} />
+            </div>
+            <AspirantAnalytics aspirants={aspirants} />
+          </>
+        ) : null}
+
+        {aspirants && graduates ? (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <KpiCard
+                label={cut === 'mes' ? 'Registros del mes' : 'Registros históricos'}
+                value={cut === 'mes' ? graduates.registrations.month : accumulated}
+                icon={GraduationCap}
+              />
+              <KpiCard label="Intereses en egresados" value={detail.interests.total} icon={Handshake} />
+            </div>
+            {cut === 'mes' && graduates.registrations.month === 0 ? (
+              <p className="m-0 text-sm text-[#64748B]">Sin registros en el mes en curso.</p>
+            ) : null}
+            {cut === 'historico' ? (
+              <ChartCard
+                title="Registros por mes"
+                empty={history.length === 0}
+                emptyLabel="Sin registros históricos."
+              >
+                <p className="m-0 mb-4 text-sm text-[#64748B]">
+                  Cuentas de egresados según el mes en que se crearon en la plataforma.
+                </p>
+                <ColumnChart items={registrationColumns(history)} />
+              </ChartCard>
+            ) : null}
+            <GraduateCuts slice={slice} />
+            <h2 className="m-0 pt-2 text-base font-semibold text-[#00592D]">Perfil del egresado</h2>
+            <AspirantAnalytics aspirants={aspirants} />
+          </>
+        ) : null}
+      </div>
     </Shell>
   )
 }
 
 export function CharacterizationPage() {
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
-  const [academicHint, setAcademicHint] = useState(false)
-
-  useEffect(() => {
-    let cancelled = false
-    fetchCharacterization()
-      .then((payload) => {
-        if (!cancelled) setData(payload)
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message || 'No se pudo cargar la caracterización.')
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const aspirants = data?.aspirants
-  const recruiters = data?.recruiters
+  const { detail, error } = useCharacterization(null)
+  const aspirants = detail?.aspirants
+  const recruiters = detail?.recruiters
 
   return (
-    <Shell
-      wide
-      nav={<AdminNav />}
-    >
-      <p className="screen-tag">Caracterización</p>
-      <h1>Caracterización del programa</h1>
-      <p className="muted">
-        {data?.program || 'Ingeniería de Sistemas — Ubaté'}. Esta pantalla resume el programa con conteos.
-      </p>
-
-      {error ? <p className="field__error">{error}</p> : null}
-      {!data && !error ? <p className="muted">Cargando la caracterización.</p> : null}
-
-      {aspirants && recruiters ? (
-        <>
-          <section className="char-section">
-            <SectionTitle title="Aspirantes" total={aspirants.total} />
-          </section>
-
-          <section className="char-section">
-            <SectionTitle
-              title="Situación académica"
-              total={totalOf(aspirants.academicStatus)}
-              helpOpen={academicHint}
-              onHelp={() => setAcademicHint((open) => !open)}
-            />
-            <BarChart
-              items={aspirants.academicStatus.map((item) => ({
-                key: item.key,
-                label: ACADEMIC_LABELS[item.key] || item.key,
-                count: item.count,
-                to: `/inicio/administrador/${item.key}`,
-              }))}
-            />
-            {academicHint ? (
-              <p className="hint">Elige Estudiante o Egresado para abrir la caracterización de ese grupo.</p>
-            ) : null}
-          </section>
-
-          <section className="char-section">
-            <SectionTitle title="Disponibilidad" total={totalOf(aspirants.availability)} />
-            <BarChart
-              items={aspirants.availability.map((item) => ({
-                label: plainLabel(item.key, availabilityLabel),
-                count: item.count,
-              }))}
-            />
-          </section>
-
-          <section className="char-section">
-            <SectionTitle title="Modalidad" total={totalOf(aspirants.modality)} />
-            <BarChart
-              items={aspirants.modality.map((item) => ({
-                label: plainLabel(item.key, modalityLabel),
-                count: item.count,
-              }))}
-            />
-          </section>
-
-          <section className="char-section">
-            <SectionTitle
-              title="Especialidad"
-              total={aspirants.specialtyMissing + totalOf(aspirants.specialties)}
-            />
-            {aspirants.total === 0 ? (
-              <p className="muted">Ningún perfil tiene especialidad registrada.</p>
-            ) : (
-              <BarChart items={namedBars(aspirants.specialties, 'Sin especialidad', aspirants.specialtyMissing)} />
-            )}
-          </section>
-
-          <section className="char-section">
-            <SectionTitle title="Completitud de perfil" total={totalOf(aspirants.completeness)} />
-            <BarChart
-              items={aspirants.completeness.map((item) => ({
-                label: `${item.pct} %`,
-                count: item.count,
-              }))}
-            />
-          </section>
-
-          <section className="char-section">
-            <SectionTitle title="Verificación" total={totalOf(aspirants.kyc)} />
-            <BarChart
-              items={aspirants.kyc.map((item) => ({
-                label: kycBadgeLabel(item.key),
-                count: item.count,
-              }))}
-            />
-          </section>
-
-          <section className="char-section">
-            <SectionTitle
-              title="Enlaces y hoja de vida"
-              total={
-                aspirants.published.linkedin
-                + aspirants.published.github
-                + aspirants.published.portfolio
-                + aspirants.published.cv
-              }
-            />
-            <BarChart
-              items={[
-                { label: 'LinkedIn', count: aspirants.published.linkedin },
-                { label: 'GitHub', count: aspirants.published.github },
-                { label: 'Portafolio', count: aspirants.published.portfolio },
-                { label: 'Hoja de vida', count: aspirants.published.cv },
-              ]}
-            />
-          </section>
-
-          <section className="char-section">
-            <SectionTitle title="Competencias" total={totalOf(aspirants.competencies)} />
-            {aspirants.competencies.length === 0 ? (
-              <p className="muted">Ningún perfil tiene competencias registradas.</p>
-            ) : (
-              <BarChart
-                items={aspirants.competencies.map((item) => ({
-                  label: item.name,
-                  count: item.count,
-                }))}
-              />
-            )}
-          </section>
-
-          <section className="char-section">
-            <SectionTitle title="Reclutadores" total={recruiters.total} />
-          </section>
-
-          <section className="char-section">
-            <SectionTitle title="Tipo de organización" total={totalOf(recruiters.orgType)} />
-            <BarChart
-              items={recruiters.orgType.map((item) => ({
-                label: item.key === 'sin_dato' ? 'Sin dato' : optionLabel(ORG_TYPE_OPTIONS, item.key),
-                count: item.count,
-              }))}
-            />
-          </section>
-
-          <section className="char-section">
-            <SectionTitle title="Zona" total={recruiters.zoneMissing + totalOf(recruiters.zones)} />
-            {recruiters.total === 0 ? (
-              <p className="muted">Ninguna empresa tiene zona registrada.</p>
-            ) : (
-              <BarChart items={namedBars(recruiters.zones, 'Sin zona', recruiters.zoneMissing)} />
-            )}
-          </section>
-
-          <section className="char-section">
-            <SectionTitle title="Intereses" total={data.interests.total} />
-          </section>
-        </>
-      ) : null}
+    <Shell wide nav={<AdminNav />}>
+      <div className="analytics-root flex flex-col gap-4">
+        <AnalyticsTabs />
+        <header>
+          <h1 className="m-0 text-2xl font-semibold text-[#00592D]">
+            Analítica General — Ingeniería de Sistemas (Ubaté)
+          </h1>
+        </header>
+        <StatusLine error={error} ready={Boolean(aspirants && recruiters)} loading="Cargando la caracterización." />
+        {aspirants && recruiters ? (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <KpiCard label="Total aspirantes" value={aspirants.total} icon={Users} />
+              <KpiCard label="Total reclutadores" value={recruiters.total} icon={Building2} />
+              <KpiCard label="Intereses registrados" value={detail.interests.total} icon={Handshake} />
+            </div>
+            <AcademicSplit items={academicItems(aspirants)} />
+            <AspirantAnalytics aspirants={aspirants} />
+            <RecruiterAnalytics recruiters={recruiters} />
+          </>
+        ) : null}
+      </div>
     </Shell>
   )
 }
