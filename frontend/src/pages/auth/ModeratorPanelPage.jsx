@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Clock } from 'lucide-react'
+import { Award, Clock, FileText, Link2 } from 'lucide-react'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
@@ -9,20 +9,22 @@ import { logoutAccount } from '../../lib/auth.js'
 import { api } from '../../lib/api.js'
 import { getToken } from '../../lib/session.js'
 import { kycBadgeLabel } from '../../lib/kycLabels.js'
-import { ACADEMIC_LABELS } from '../../lib/profileLabels.js'
-import { composeReviewNote, reviewStatus } from '../../lib/reviewNote.js'
+import { ACADEMIC_LABELS, levelLabel } from '../../lib/profileLabels.js'
+import { REVIEW_SECTIONS, composeReviewNote, reviewStatus } from '../../lib/reviewNote.js'
 import '../../styles/components/moderator-queue.css'
+import '../../styles/components/moderator-audit.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001'
 
-function dateLabel(value) {
-  if (!value) return 'Actual'
-  const text = String(value).slice(0, 10)
-  return text || 'Actual'
+const EMPTY_VERDICTS = {
+  enlaces: '',
+  competencias: '',
+  experiencias: '',
+  certificaciones: '',
+  hoja: '',
 }
-
-const EMPTY_VERDICTS = { enlaces: '', experiencias: '', certificaciones: '', hoja: '' }
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 const TABS = [
   { id: 'revision', label: 'En revisión' },
   { id: 'correction', label: 'Requieren corrección' },
@@ -58,23 +60,49 @@ function inTab(item, tab) {
   return true
 }
 
-function SectionVerdict({ value, onChange }) {
+function monthLabel(value) {
+  if (!value) return ''
+  const [year, month] = String(value).slice(0, 10).split('-')
+  const name = MONTH_NAMES[Number(month) - 1]
+  return name && year ? `${name} ${year}` : String(value).slice(0, 10)
+}
+
+function auditRange(startDate, endDate) {
+  const start = monthLabel(startDate)
+  if (!start) return ''
+  return `${start} — ${endDate ? monthLabel(endDate) : 'Actual'}`
+}
+
+function programLine(profile) {
+  const academic = ACADEMIC_LABELS[profile?.academicStatus]
+  const program = profile?.program || 'Ingeniería de Sistemas'
+  const base = /ubat[eé]/i.test(program) ? program : `${program} — Ubaté`
+  return academic ? `${base} · ${academic}` : base
+}
+
+function firstName(fullName) {
+  return String(fullName || 'el aspirante').trim().split(/\s+/)[0]
+}
+
+function VerdictControl({ value, onChange, label }) {
   return (
-    <div className="btn-group" style={{ margin: 'var(--space-3) 0 var(--space-5)' }}>
-      <Button
-        variant={value === 'aprobado' ? 'primary' : 'secondary'}
+    <div className="audit-switch" role="group" aria-label={`Dictamen de ${label}`}>
+      <button
+        type="button"
+        className={value === 'aprobado' ? 'audit-switch__btn audit-switch__btn--ok' : 'audit-switch__btn'}
         aria-pressed={value === 'aprobado'}
         onClick={() => onChange('aprobado')}
       >
-        Aprobado
-      </Button>
-      <Button
-        variant={value === 'no_aprobado' ? 'primary' : 'secondary'}
+        ✓ Aprobado
+      </button>
+      <button
+        type="button"
+        className={value === 'no_aprobado' ? 'audit-switch__btn audit-switch__btn--no' : 'audit-switch__btn'}
         aria-pressed={value === 'no_aprobado'}
         onClick={() => onChange('no_aprobado')}
       >
-        No aprobado
-      </Button>
+        ✕ No aprobado
+      </button>
     </div>
   )
 }
@@ -154,27 +182,42 @@ export function ModeratorPanelPage() {
 
   async function decide() {
     if (!review) return
-    const status = reviewStatus(verdicts)
+    const active = Object.fromEntries(applicable.map((key) => [key, verdicts[key] || '']))
+    const status = reviewStatus(active)
     if (!status) {
-      setError('Marca cada apartado como aprobado o no aprobado.')
+      setError(
+        applicable.length === 0
+          ? 'Este perfil no tiene evidencias para dictaminar.'
+          : 'Marca cada apartado con evidencia como aprobado o no aprobado.',
+      )
       return
     }
     if (status !== 'verificado' && !note.trim()) {
-      setError('Escribe el comentario para el aspirante.')
+      setError('Escribe el motivo de no aprobación.')
       return
     }
-    const composed = composeReviewNote(note, verdicts)
+    const composed = composeReviewNote(note, active)
+    const currentId = review.id
     setBusy(true)
     setError('')
     try {
-      await api(`/api/v1/moderador/revisiones/${review.id}/decision`, {
+      await api(`/api/v1/moderador/revisiones/${currentId}/decision`, {
         method: 'POST',
         body: JSON.stringify({ status, note: composed }),
       })
-      setReview(null)
-      setNote('')
-      setVerdicts(EMPTY_VERDICTS)
-      await loadQueue()
+      const payload = await api('/api/v1/moderador/revisiones')
+      const nextItems = payload.items || []
+      setItems(nextItems)
+      const next = nextItems
+        .filter((item) => (item.status === 'en_revision_interna' || !item.status) && item.id !== currentId)
+        .sort((left, right) => new Date(left.requestedAt) - new Date(right.requestedAt))[0]
+      if (next) {
+        await openCase(next.id)
+      } else {
+        setReview(null)
+        setNote('')
+        setVerdicts(EMPTY_VERDICTS)
+      }
     } catch (err) {
       setError(err.message || 'No se pudo guardar la decisión.')
     } finally {
@@ -183,22 +226,37 @@ export function ModeratorPanelPage() {
   }
 
   const profile = review?.profile
-  const preview = composeReviewNote(note, verdicts)
+  const linkRows = [
+    { key: 'linkedin', label: 'LinkedIn', url: profile?.linkedinUrl },
+    { key: 'github', label: 'GitHub', url: profile?.githubUrl },
+    { key: 'portfolio', label: 'Portafolio', url: profile?.portfolioUrl },
+  ]
+  const applicable = [
+    linkRows.some((item) => item.url) ? 'enlaces' : '',
+    review?.competencies?.length ? 'competencias' : '',
+    review?.experiences?.length ? 'experiencias' : '',
+    review?.certifications?.length ? 'certificaciones' : '',
+    profile?.cv ? 'hoja' : '',
+  ].filter(Boolean)
+  const activeVerdicts = Object.fromEntries(applicable.map((key) => [key, verdicts[key] || '']))
+  const sectionLines = composeReviewNote('', activeVerdicts)
+  const needsReason = applicable.some((key) => verdicts[key] === 'no_aprobado')
+  const evaluated = applicable.filter((key) => verdicts[key] === 'aprobado' || verdicts[key] === 'no_aprobado')
   function setVerdict(key, value) {
+    setError('')
     setVerdicts((current) => ({ ...current, [key]: value }))
   }
 
   function setAll(value) {
+    setError('')
     setVerdicts({
-      enlaces: value,
-      experiencias: value,
-      certificaciones: value,
-      hoja: value,
+      ...EMPTY_VERDICTS,
+      ...Object.fromEntries(applicable.map((key) => [key, value])),
     })
   }
 
-  const allApproved = Object.values(verdicts).every((value) => value === 'aprobado')
-  const allRejected = Object.values(verdicts).every((value) => value === 'no_aprobado')
+  const allApproved = applicable.length > 0 && applicable.every((key) => verdicts[key] === 'aprobado')
+  const allRejected = applicable.length > 0 && applicable.every((key) => verdicts[key] === 'no_aprobado')
   const counts = {
     revision: items.filter((item) => inTab(item, 'revision')).length,
     correction: items.filter((item) => item.status === 'requiere_correccion').length,
@@ -227,6 +285,7 @@ export function ModeratorPanelPage() {
         </>
       }
     >
+      {!review ? (
       <div className="moderator">
         <div>
           <h1>Revisión y validación de perfiles</h1>
@@ -343,146 +402,278 @@ export function ModeratorPanelPage() {
           </section>
         ) : null}
       </div>
+      ) : null}
 
       {review && profile ? (
-        <section style={{ marginTop: 'var(--space-5)' }}>
-          {error ? <p className="form-error">{error}</p> : null}
-          <div className="btn-group">
-            <Button variant="ghost" onClick={() => setReview(null)}>
-              Volver a la cola
-            </Button>
-          </div>
-          <h2>{profile.fullName}</h2>
-          <p>{profile.headline || 'Sin resumen'}</p>
+        <div className="audit">
+          <button type="button" className="audit-back" onClick={() => setReview(null)}>
+            ← Volver a la cola ({counts.revision} {counts.revision === 1 ? 'pendiente' : 'pendientes'})
+          </button>
 
-          <h3>Enlaces</h3>
-          <ul className="checklist">
-            <li>
-              <span>LinkedIn</span>
-              {profile.linkedinUrl ? (
-                <a href={profile.linkedinUrl} target="_blank" rel="noreferrer">
-                  {profile.linkedinUrl}
-                </a>
-              ) : (
-                <span className="muted">No informado</span>
-              )}
-            </li>
-            <li>
-              <span>GitHub</span>
-              {profile.githubUrl ? (
-                <a href={profile.githubUrl} target="_blank" rel="noreferrer">
-                  {profile.githubUrl}
-                </a>
-              ) : (
-                <span className="muted">No informado</span>
-              )}
-            </li>
-            <li>
-              <span>Portafolio</span>
-              {profile.portfolioUrl ? (
-                <a href={profile.portfolioUrl} target="_blank" rel="noreferrer">
-                  {profile.portfolioUrl}
-                </a>
-              ) : (
-                <span className="muted">No informado</span>
-              )}
-            </li>
-          </ul>
-          <SectionVerdict value={verdicts.enlaces} onChange={(value) => setVerdict('enlaces', value)} />
+          <header className="audit-hero">
+            <div className="audit-hero__who">
+              <div className="audit-avatar" aria-hidden="true">
+                {initials(profile.fullName)}
+              </div>
+              <div>
+                <h1>{profile.fullName}</h1>
+                <p>{profile.headline || 'Sin resumen'}</p>
+                <p>{programLine(profile)}</p>
+              </div>
+            </div>
+            <div className="audit-hero__actions">
+              <button
+                type="button"
+                className="audit-quick audit-quick--ok"
+                aria-pressed={allApproved}
+                disabled={busy || applicable.length === 0}
+                onClick={() => setAll('aprobado')}
+              >
+                ✓ Aprobar todo
+              </button>
+              <button
+                type="button"
+                className="audit-quick audit-quick--no"
+                aria-pressed={allRejected}
+                disabled={busy || applicable.length === 0}
+                onClick={() => setAll('no_aprobado')}
+              >
+                ✕ Rechazar todo
+              </button>
+            </div>
+          </header>
 
-          <h3>Experiencias</h3>
-          {review.experiences.length === 0 ? (
-            <p className="muted">Sin experiencias.</p>
-          ) : (
-            review.experiences.map((item) => (
-              <article key={item.id} className="status-panel" style={{ marginBottom: 'var(--space-3)' }}>
-                <p>
-                  <strong>{item.title}</strong> · {item.organization}
-                </p>
-                <p className="muted">
-                  {dateLabel(item.startDate)} — {dateLabel(item.endDate)}
-                </p>
-                <p>{item.description || 'Sin descripción.'}</p>
+          <div className="audit-layout">
+            <div className="audit-main">
+              <article className="audit-card">
+                <header className="audit-card__head">
+                  <h2>Enlaces profesionales</h2>
+                  {applicable.includes('enlaces') ? (
+                    <VerdictControl
+                      label="enlaces"
+                      value={verdicts.enlaces}
+                      onChange={(value) => setVerdict('enlaces', value)}
+                    />
+                  ) : (
+                    <span className="audit-na">No adjuntado · No aplica</span>
+                  )}
+                </header>
+                <ul className="audit-links">
+                  {linkRows.map((item) => (
+                    <li key={item.key}>
+                      <span>
+                        <Link2 aria-hidden="true" />
+                        {item.label}
+                      </span>
+                      {item.url ? (
+                        <a href={item.url} target="_blank" rel="noreferrer">
+                          Abrir enlace ↗
+                        </a>
+                      ) : (
+                        <span className="audit-missing">No informado</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </article>
-            ))
-          )}
-          <SectionVerdict
-            value={verdicts.experiencias}
-            onChange={(value) => setVerdict('experiencias', value)}
-          />
 
-          <h3>Certificaciones</h3>
-          {review.certifications.length === 0 ? (
-            <p className="muted">Sin certificaciones.</p>
-          ) : (
-            review.certifications.map((item) => (
-              <article key={item.id} className="status-panel" style={{ marginBottom: 'var(--space-3)' }}>
-                <p>
-                  <strong>{item.name}</strong> · {item.issuer} · {item.yearEarned}
-                </p>
-                {item.evidenceUrl ? (
-                  <a href={item.evidenceUrl} target="_blank" rel="noreferrer">
-                    {item.evidenceUrl}
-                  </a>
+              <article className="audit-card">
+                <header className="audit-card__head">
+                  <h2>Competencias y tecnologías</h2>
+                  {applicable.includes('competencias') ? (
+                    <VerdictControl
+                      label="competencias"
+                      value={verdicts.competencias}
+                      onChange={(value) => setVerdict('competencias', value)}
+                    />
+                  ) : (
+                    <span className="audit-na">No aplica</span>
+                  )}
+                </header>
+                {(review.competencies || []).length === 0 ? (
+                  <p className="audit-missing">Sin competencias declaradas.</p>
                 ) : (
-                  <p className="muted">Sin enlace de evidencia.</p>
+                  <ul className="audit-tags">
+                    {(review.competencies || []).map((item) => (
+                      <li key={item.id}>
+                        {item.name}
+                        {item.level ? <span>{levelLabel(item.level)}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </article>
-            ))
-          )}
-          <SectionVerdict
-            value={verdicts.certificaciones}
-            onChange={(value) => setVerdict('certificaciones', value)}
-          />
 
-          <h3>Hoja de vida</h3>
-          {!profile.cv ? <p className="muted">No hay PDF.</p> : null}
-          {pdfUrl ? (
-            <iframe
-              title="Hoja de vida"
-              src={pdfUrl}
-              style={{ width: '100%', height: '640px', border: '1px solid var(--color-border, #ccc)' }}
-            />
-          ) : null}
-          <SectionVerdict value={verdicts.hoja} onChange={(value) => setVerdict('hoja', value)} />
+              <article className="audit-card">
+                <header className="audit-card__head">
+                  <h2>Experiencias</h2>
+                  {applicable.includes('experiencias') ? (
+                    <VerdictControl
+                      label="experiencias"
+                      value={verdicts.experiencias}
+                      onChange={(value) => setVerdict('experiencias', value)}
+                    />
+                  ) : (
+                    <span className="audit-na">No aplica</span>
+                  )}
+                </header>
+                {review.experiences.length === 0 ? (
+                  <p className="audit-missing">Sin experiencias.</p>
+                ) : (
+                  <div className="audit-items">
+                    {review.experiences.map((item) => (
+                      <article key={item.id}>
+                        <p>
+                          <strong>{item.title}</strong>
+                          {item.organization ? ` · ${item.organization}` : ''}
+                        </p>
+                        <p>{auditRange(item.startDate, item.endDate)}</p>
+                        <p>{item.description || 'Sin descripción.'}</p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </article>
 
-          <h3>Decisión</h3>
-          <Textarea
-            value={note}
-            maxLength={500}
-            placeholder="Comentario para el aspirante. Obligatorio si algún apartado queda no aprobado."
-            onChange={(event) => setNote(event.target.value)}
-          />
-          <div className="btn-group" style={{ marginTop: 'var(--space-4)' }}>
-            <Button
-              variant={allApproved ? 'primary' : 'secondary'}
-              aria-pressed={allApproved}
-              disabled={busy}
-              onClick={() => setAll('aprobado')}
-            >
-              Aprobar todo
-            </Button>
-            <Button
-              variant={allRejected ? 'primary' : 'secondary'}
-              aria-pressed={allRejected}
-              disabled={busy}
-              onClick={() => setAll('no_aprobado')}
-            >
-              No aprobar todo
-            </Button>
+              <article className="audit-card">
+                <header className="audit-card__head">
+                  <h2>Certificaciones</h2>
+                  {applicable.includes('certificaciones') ? (
+                    <VerdictControl
+                      label="certificaciones"
+                      value={verdicts.certificaciones}
+                      onChange={(value) => setVerdict('certificaciones', value)}
+                    />
+                  ) : (
+                    <span className="audit-na">No aplica</span>
+                  )}
+                </header>
+                {review.certifications.length === 0 ? (
+                  <p className="audit-missing">Sin certificaciones.</p>
+                ) : (
+                  <div className="audit-items">
+                    {review.certifications.map((item) => (
+                      <article key={item.id}>
+                        <p>
+                          <Award aria-hidden="true" />
+                          <strong>{item.name}</strong>
+                          {item.issuer ? ` · ${item.issuer}` : ''}
+                          {item.yearEarned ? ` · ${item.yearEarned}` : ''}
+                        </p>
+                        {item.evidenceUrl ? (
+                          <a href={item.evidenceUrl} target="_blank" rel="noreferrer">
+                            Abrir enlace ↗
+                          </a>
+                        ) : (
+                          <span className="audit-warn">⚠ Sin soporte adjunto</span>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </article>
+
+              <article className={profile.cv ? 'audit-card' : 'audit-card audit-card--empty'}>
+                <header className="audit-card__head">
+                  <h2>Hoja de vida (PDF)</h2>
+                  {applicable.includes('hoja') ? (
+                    <VerdictControl
+                      label="hoja de vida"
+                      value={verdicts.hoja}
+                      onChange={(value) => setVerdict('hoja', value)}
+                    />
+                  ) : (
+                    <span className="audit-na">Sin archivo</span>
+                  )}
+                </header>
+                {!profile.cv ? (
+                  <div className="audit-file-empty">
+                    <FileText aria-hidden="true" />
+                    <p>No hay PDF.</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="audit-file-actions">
+                      {pdfUrl ? (
+                        <>
+                          <a href={pdfUrl} target="_blank" rel="noreferrer">
+                            Ver PDF
+                          </a>
+                          <a href={pdfUrl} download={profile.cv.fileName}>
+                            Descargar PDF
+                          </a>
+                        </>
+                      ) : (
+                        <span className="audit-missing">Abriendo el archivo…</span>
+                      )}
+                    </div>
+                    {pdfUrl ? (
+                      <iframe className="audit-pdf" title="Hoja de vida" src={pdfUrl} />
+                    ) : null}
+                  </>
+                )}
+              </article>
+            </div>
+
+            <aside className="audit-side">
+              <section className="audit-panel" aria-label="Dictamen final">
+                {error ? <p className="form-error">{error}</p> : null}
+                <h2>Resumen de revisión</h2>
+                <p className="audit-progress">
+                  {applicable.length === 0
+                    ? 'No hay apartados con evidencia.'
+                    : `${evaluated.length} de ${applicable.length} apartados evaluados`}
+                </p>
+                <ul className="audit-chips">
+                  {applicable.map((key) => {
+                    const section = REVIEW_SECTIONS.find((item) => item.key === key)
+                    const value = verdicts[key]
+                    const state = value === 'aprobado' ? 'ok' : value === 'no_aprobado' ? 'no' : 'wait'
+                    const mark = value === 'aprobado' ? '✓' : value === 'no_aprobado' ? '✕' : '·'
+                    return (
+                      <li key={key} className={`audit-chip audit-chip--${state}`}>
+                        {section?.label} {mark}
+                      </li>
+                    )
+                  })}
+                </ul>
+
+                <label className={needsReason ? 'audit-note audit-note--required' : 'audit-note'} htmlFor="audit-note">
+                  {needsReason ? 'Motivo de no aprobación (Obligatorio)' : 'Comentario opcional para el aspirante'}
+                  <Textarea
+                    id="audit-note"
+                    value={note}
+                    maxLength={500}
+                    aria-required={needsReason}
+                    placeholder={
+                      needsReason
+                        ? 'Explica qué debe corregir el aspirante.'
+                        : 'Visible solo si quieres dejar una nota.'
+                    }
+                    onChange={(event) => setNote(event.target.value)}
+                  />
+                </label>
+
+                <div className="audit-preview">
+                  <p>Así lo verá {firstName(profile.fullName)}</p>
+                  <strong>
+                    {needsReason
+                      ? 'Requiere corrección'
+                      : allApproved
+                        ? 'Perfil verificado'
+                        : 'Dictamen en curso'}
+                  </strong>
+                  <p>{note.trim() || 'Sin comentario.'}</p>
+                  <p>{sectionLines || 'El resultado de cada apartado aparecerá aquí.'}</p>
+                </div>
+
+                <Button variant="primary" block disabled={busy} onClick={decide}>
+                  Enviar decisión y continuar →
+                </Button>
+              </section>
+            </aside>
           </div>
-          <div className="status-panel" style={{ marginTop: 'var(--space-3)' }}>
-            <p className="hint">Así lo verá el aspirante</p>
-            <p style={{ whiteSpace: 'pre-line', marginTop: 'var(--space-2)' }}>
-              {preview || 'El comentario y el resultado de cada apartado aparecerán aquí.'}
-            </p>
-          </div>
-          <div className="btn-group" style={{ marginTop: 'var(--space-4)' }}>
-            <Button variant="primary" disabled={busy} onClick={decide}>
-              Enviar decisión
-            </Button>
-          </div>
-        </section>
+        </div>
       ) : null}
     </Shell>
   )

@@ -42,6 +42,8 @@ function mapCase(row, children) {
     profile: {
       fullName: row.full_name,
       headline: row.headline,
+      academicStatus: row.academic_status,
+      program: row.program,
       linkedinUrl: row.linkedin_url,
       githubUrl: row.github_url,
       portfolioUrl: row.portfolio_url,
@@ -49,6 +51,7 @@ function mapCase(row, children) {
         ? { fileName: row.cv_file_name, sizeBytes: row.cv_size_bytes }
         : null,
     },
+    competencies: children?.competencies || [],
     experiences: children?.experiences || [],
     certifications: children?.certifications || [],
   }
@@ -56,8 +59,8 @@ function mapCase(row, children) {
 
 const CASE_SQL = `
   SELECT v.id, v.status, v.source, v.rejection_reason, v.requested_at, v.result_payload,
-         p.id AS profile_id, p.full_name, p.headline, p.linkedin_url, p.github_url,
-         p.portfolio_url, p.cv_file_name, p.cv_size_bytes
+         p.id AS profile_id, p.full_name, p.headline, p.academic_status, p.program,
+         p.linkedin_url, p.github_url, p.portfolio_url, p.cv_file_name, p.cv_size_bytes
   FROM kyc_verifications v
   JOIN aspirant_profiles p ON p.id = v.aspirant_profile_id
 `
