@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { AlertCircle, Award, Link2 } from 'lucide-react'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
-import { Input } from '../../components/ui/Input.jsx'
+import { Input, Select } from '../../components/ui/Input.jsx'
 import { ProfileLoadState, useAspirantProfile } from '../../hooks/useAspirantProfile.jsx'
 import {
   createCertification,
@@ -11,12 +13,23 @@ import {
   updateCertification,
 } from '../../lib/profile.js'
 import { KYC_NONE } from '../../lib/kycLabels.js'
+import '../../styles/components/certifications.css'
+
+const YEAR_MIN = 1990
+const YEAR_MAX = new Date().getFullYear()
 
 const EMPTY = {
   name: '',
   issuer: '',
   yearEarned: '',
   evidenceUrl: '',
+}
+
+function yearChoices(current) {
+  const years = []
+  for (let year = YEAR_MAX; year >= YEAR_MIN; year -= 1) years.push(String(year))
+  if (current && !years.includes(String(current))) years.unshift(String(current))
+  return years
 }
 
 export function CertificationsPage() {
@@ -27,6 +40,7 @@ export function CertificationsPage() {
   const [saving, setSaving] = useState(false)
 
   const items = data?.certifications || []
+  const needsReview = Boolean(data?.kycStatus && data.kycStatus !== KYC_NONE)
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
@@ -55,8 +69,8 @@ export function CertificationsPage() {
     if (!form.name.trim()) nextErrors.name = 'Ingresa el nombre.'
     if (!form.issuer.trim()) nextErrors.issuer = 'Ingresa el emisor.'
     const year = Number(form.yearEarned)
-    if (!Number.isInteger(year) || year < 1980 || year > 2100) {
-      nextErrors.yearEarned = 'Ingresa un año válido.'
+    if (!Number.isInteger(year) || year < YEAR_MIN || year > YEAR_MAX) {
+      nextErrors.yearEarned = `El año debe estar entre ${YEAR_MIN} y ${YEAR_MAX}.`
     }
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
@@ -100,109 +114,135 @@ export function CertificationsPage() {
   }
 
   return (
-    <Shell
-      nav={
-        <Button variant="ghost" to="/perfil/editor">
-          Volver al editor
-        </Button>
-      }
-    >
+    <Shell>
       <ProfileLoadState loading={loading} error={error}>
-        <p className="screen-tag">P5 · Certificaciones</p>
-        <h1>Certificaciones / evidencias</h1>
-        <p className="muted">Prioriza URL de evidencia (Credly, Drive, PDF).</p>
-        {data?.kycStatus && data.kycStatus !== KYC_NONE ? (
-          <p className="hint">
-            Al guardar un cambio, se solicita otra vez la verificación y el perfil vuelve a revisión.
+        <div className="certs">
+          <Link className="certs__back" to="/perfil/editor">
+            ← Volver al editor
+          </Link>
+          <h1>Certificaciones y evidencias</h1>
+          <p className="certs__lead">
+            Respalda tus conocimientos con certificados verificables (Credly, Google Drive, PDF
+            público o plataformas educativas).
           </p>
-        ) : null}
+          {needsReview ? (
+            <p className="certs-alert" role="note">
+              <AlertCircle aria-hidden="true" />
+              <span>
+                Al agregar, editar o eliminar una certificación, tu perfil pasará nuevamente a
+                estado En revisión para validar la nueva evidencia.
+              </span>
+            </p>
+          ) : null}
 
-        {items.length === 0 ? (
-          <div className="empty-state" style={{ margin: 'var(--space-5) 0' }}>
-            <h2 className="empty-state__title">Sin certificaciones</h2>
-            <p className="empty-state__text">Agrega una certificación o evidencia de competencia.</p>
-          </div>
-        ) : (
-          <div className="item-list" style={{ margin: 'var(--space-5) 0' }}>
-            {items.map((item) => (
-              <article className="item" key={item.id}>
-                <p className="item__title">{item.name}</p>
-                <p className="item__meta">
-                  {item.issuer} · {item.yearEarned}
-                </p>
-                {item.evidenceUrl ? (
-                  <p className="item__body">
-                    <a href={item.evidenceUrl} target="_blank" rel="noreferrer">
-                      {item.evidenceUrl}
-                    </a>
-                  </p>
-                ) : null}
-                <div className="btn-group">
-                  <Button variant="secondary" onClick={() => startEdit(item)} disabled={saving}>
-                    Editar
-                  </Button>
-                  <Button variant="ghost" onClick={() => handleRemove(item.id)} disabled={saving}>
-                    Quitar
-                  </Button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
+          {items.length === 0 ? (
+            <p className="certs-empty">Todavía no hay certificaciones.</p>
+          ) : (
+            <ul className="certs-list">
+              {items.map((item) => (
+                <li className="certs-item" key={item.id}>
+                  <div className="certs-item__who">
+                    <span className="certs-medal" aria-hidden="true">
+                      <Award />
+                    </span>
+                    <div>
+                      <div className="certs-item__name">
+                        <strong>{item.name}</strong>
+                        {item.evidenceUrl ? (
+                          <a href={item.evidenceUrl} target="_blank" rel="noreferrer">
+                            Con evidencia ↗
+                          </a>
+                        ) : (
+                          <span className="certs-badge">Sin enlace de soporte</span>
+                        )}
+                      </div>
+                      <p>
+                        {item.issuer} · {item.yearEarned}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="certs-item__actions">
+                    <button type="button" onClick={() => startEdit(item)} disabled={saving}>
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      className="certs-remove"
+                      onClick={() => handleRemove(item.id)}
+                      disabled={saving}
+                    >
+                      Quitar
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
 
-        <form className="stack" onSubmit={handleSubmit} noValidate>
-          <h2>{editingId ? 'Editar certificación' : 'Nueva certificación'}</h2>
-          <Field label="Nombre" htmlFor="nombre" error={errors.name}>
-            <Input
-              id="nombre"
-              placeholder="Fundamentos de redes"
-              value={form.name}
-              onChange={(event) => update('name', event.target.value)}
-            />
-          </Field>
-          <div className="field-grid field-grid--2">
-            <Field label="Emisor" htmlFor="emisor" error={errors.issuer}>
+          <form className="certs-form" onSubmit={handleSubmit} noValidate>
+            <h2>{editingId ? 'Editar certificación' : 'Agregar nueva certificación'}</h2>
+            <Field label="Nombre del certificado o curso" htmlFor="nombre" error={errors.name}>
               <Input
-                id="emisor"
-                value={form.issuer}
-                onChange={(event) => update('issuer', event.target.value)}
+                id="nombre"
+                placeholder="Ej. Fundamentos de Redes — CCNA"
+                value={form.name}
+                onChange={(event) => update('name', event.target.value)}
               />
             </Field>
-            <Field label="Año" htmlFor="anio" error={errors.yearEarned}>
-              <Input
-                id="anio"
-                type="number"
-                min="1980"
-                max="2100"
-                value={form.yearEarned}
-                onChange={(event) => update('yearEarned', event.target.value)}
-              />
+            <div className="certs-row">
+              <Field label="Entidad emisora" htmlFor="emisor" error={errors.issuer}>
+                <Input
+                  id="emisor"
+                  placeholder="Ej. Cisco, Coursera, Platzi, SENA"
+                  value={form.issuer}
+                  onChange={(event) => update('issuer', event.target.value)}
+                />
+              </Field>
+              <Field label="Año de obtención" htmlFor="anio" error={errors.yearEarned}>
+                <Select
+                  id="anio"
+                  value={form.yearEarned}
+                  onChange={(event) => update('yearEarned', event.target.value)}
+                >
+                  <option value="">Selecciona</option>
+                  {yearChoices(form.yearEarned).map((year) => (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            <Field
+              label="URL de evidencia (recomendado)"
+              htmlFor="url"
+              error={errors.evidenceUrl}
+              hint="Asegúrate de que el enlace sea público para que el moderador pueda revisarlo."
+            >
+              <span className="certs-url">
+                <Link2 aria-hidden="true" />
+                <Input
+                  id="url"
+                  type="url"
+                  placeholder="https://…"
+                  value={form.evidenceUrl}
+                  onChange={(event) => update('evidenceUrl', event.target.value)}
+                />
+              </span>
             </Field>
-          </div>
-          <Field label="URL de evidencia" htmlFor="url" error={errors.evidenceUrl}>
-            <Input
-              id="url"
-              type="url"
-              placeholder="https://…"
-              value={form.evidenceUrl}
-              onChange={(event) => update('evidenceUrl', event.target.value)}
-            />
-          </Field>
-          {errors.form ? <p className="field__error">{errors.form}</p> : null}
-          <div className="btn-group">
-            <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Agregar'}
-            </Button>
-            {editingId ? (
-              <Button type="button" variant="ghost" onClick={cancelEdit} disabled={saving}>
-                Cancelar
+            {errors.form ? <p className="field__error">{errors.form}</p> : null}
+            <div className="certs-foot">
+              {editingId ? (
+                <button type="button" className="certs-cancel" onClick={cancelEdit} disabled={saving}>
+                  Cancelar
+                </button>
+              ) : null}
+              <Button type="submit" variant="primary" disabled={saving}>
+                {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : '+ Agregar certificación'}
               </Button>
-            ) : null}
-            <Button variant="secondary" to="/perfil/editor">
-              Volver
-            </Button>
-          </div>
-        </form>
+            </div>
+          </form>
+        </div>
       </ProfileLoadState>
     </Shell>
   )
