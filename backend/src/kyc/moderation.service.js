@@ -62,19 +62,37 @@ const CASE_SQL = `
   JOIN aspirant_profiles p ON p.id = v.aspirant_profile_id
 `
 
+const LIST_STATUSES = ['en_revision_interna', 'requiere_correccion', 'verificado', 'rechazado']
+
 export async function listReviewQueue() {
   const result = await pool.query(
-    `${CASE_SQL}
-     WHERE v.status = $1
+    `SELECT v.id, v.status, v.requested_at,
+            p.full_name, p.headline, p.academic_status,
+            (SELECT COUNT(*)::int FROM aspirant_competencies c WHERE c.aspirant_profile_id = p.id) AS competency_count,
+            (SELECT COUNT(*)::int FROM work_experiences e WHERE e.aspirant_profile_id = p.id) AS experience_count,
+            (SELECT COUNT(*)::int FROM certifications cert WHERE cert.aspirant_profile_id = p.id) AS certification_count,
+            EXISTS (
+              SELECT 1 FROM kyc_verifications older
+              WHERE older.aspirant_profile_id = p.id AND older.id <> v.id
+            ) AS resubmitted
+     FROM kyc_verifications v
+     JOIN aspirant_profiles p ON p.id = v.aspirant_profile_id
+     WHERE v.status = ANY($1::varchar[])
      ORDER BY v.requested_at ASC, v.id ASC`,
-    [QUEUE_STATUS],
+    [LIST_STATUSES],
   )
   return {
     items: result.rows.map((row) => ({
       id: row.id,
+      status: row.status,
       fullName: row.full_name,
       headline: row.headline,
+      academicStatus: row.academic_status,
       requestedAt: row.requested_at,
+      competencyCount: row.competency_count,
+      experienceCount: row.experience_count,
+      certificationCount: row.certification_count,
+      resubmitted: Boolean(row.resubmitted),
     })),
   }
 }

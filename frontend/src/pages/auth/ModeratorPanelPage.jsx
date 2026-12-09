@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Clock } from 'lucide-react'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
-import { Textarea } from '../../components/ui/Input.jsx'
+import { Input, Textarea } from '../../components/ui/Input.jsx'
 import { logoutAccount } from '../../lib/auth.js'
 import { api } from '../../lib/api.js'
 import { getToken } from '../../lib/session.js'
-import { formatKycDate } from '../../lib/kycLabels.js'
+import { kycBadgeLabel } from '../../lib/kycLabels.js'
+import { ACADEMIC_LABELS } from '../../lib/profileLabels.js'
 import { composeReviewNote, reviewStatus } from '../../lib/reviewNote.js'
+import '../../styles/components/moderator-queue.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001'
 
@@ -19,6 +22,41 @@ function dateLabel(value) {
 }
 
 const EMPTY_VERDICTS = { enlaces: '', experiencias: '', certificaciones: '', hoja: '' }
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+const TABS = [
+  { id: 'revision', label: 'En revisión' },
+  { id: 'correction', label: 'Requieren corrección' },
+  { id: 'verified', label: 'Verificados' },
+  { id: 'all', label: 'Todos' },
+]
+
+function initials(name) {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+  if (!parts.length) return 'AP'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+}
+
+function countWord(count, one, many) {
+  return `${count} ${count === 1 ? one : many}`
+}
+
+function requestedLabel(iso) {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return `Solicitado el ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`
+}
+
+function inTab(item, tab) {
+  if (tab === 'revision') return item.status === 'en_revision_interna' || !item.status
+  if (tab === 'correction') return item.status === 'requiere_correccion'
+  if (tab === 'verified') return item.status === 'verificado'
+  return true
+}
 
 function SectionVerdict({ value, onChange }) {
   return (
@@ -51,6 +89,8 @@ export function ModeratorPanelPage() {
   const [verdicts, setVerdicts] = useState(EMPTY_VERDICTS)
   const [busy, setBusy] = useState(false)
   const [pdfUrl, setPdfUrl] = useState('')
+  const [tab, setTab] = useState('revision')
+  const [query, setQuery] = useState('')
 
   async function loadQueue() {
     const payload = await api('/api/v1/moderador/revisiones')
@@ -159,6 +199,21 @@ export function ModeratorPanelPage() {
 
   const allApproved = Object.values(verdicts).every((value) => value === 'aprobado')
   const allRejected = Object.values(verdicts).every((value) => value === 'no_aprobado')
+  const counts = {
+    revision: items.filter((item) => inTab(item, 'revision')).length,
+    correction: items.filter((item) => item.status === 'requiere_correccion').length,
+    verified: items.filter((item) => item.status === 'verificado').length,
+    returned:
+      items.filter((item) => item.status === 'requiere_correccion' || item.status === 'rechazado').length,
+  }
+  const needle = query.trim().toLowerCase()
+  const visible = items
+    .filter((item) => inTab(item, tab))
+    .filter((item) => !needle || String(item.fullName || '').toLowerCase().includes(needle))
+    .sort((left, right) => {
+      const delta = new Date(left.requestedAt) - new Date(right.requestedAt)
+      return tab === 'revision' ? delta : -delta
+    })
 
   return (
     <Shell
@@ -172,41 +227,126 @@ export function ModeratorPanelPage() {
         </>
       }
     >
-      <p className="screen-tag">Moderador</p>
-      <h1>Panel del moderador</h1>
-      <p className="muted">
-        La cola muestra perfiles cuya forma ya aceptó el sistema. Tú lees el contenido y dejas un solo resultado.
-      </p>
+      <div className="moderator">
+        <div>
+          <h1>Revisión y validación de perfiles</h1>
+          <p className="moderator__lead">
+            Verifica la autenticidad de las competencias, experiencias y evidencias declaradas por
+            los aspirantes.
+          </p>
+        </div>
 
-      {error ? <p className="form-error">{error}</p> : null}
-      {loading ? <p className="muted">Cargando la cola…</p> : null}
+        <div className="moderator-kpis">
+          <article className="moderator-kpi moderator-kpi--wait">
+            <span>Pendientes en cola</span>
+            <strong>{loading ? '…' : counts.revision}</strong>
+            <p>{counts.revision === 1 ? 'perfil' : 'perfiles'}</p>
+          </article>
+          <article className="moderator-kpi moderator-kpi--ok">
+            <span>Verificados</span>
+            <strong>{loading ? '…' : counts.verified}</strong>
+            <p>Total aprobados</p>
+          </article>
+          <article className="moderator-kpi moderator-kpi--back">
+            <span>Con correcciones / rechazados</span>
+            <strong>{loading ? '…' : counts.returned}</strong>
+            <p>Total devueltos</p>
+          </article>
+        </div>
 
-      {!loading && !review ? (
-        <section style={{ marginTop: 'var(--space-5)' }}>
-          <h2>En revisión</h2>
-          {items.length === 0 ? (
-            <p className="muted">No hay casos en la cola.</p>
-          ) : (
-            <ul className="checklist">
-              {items.map((item) => (
-                <li key={item.id}>
-                  <span>
-                    <strong>{item.fullName}</strong>
-                    <span className="muted"> · {item.headline || 'Sin resumen'}</span>
-                    <span className="muted"> · {formatKycDate(item.requestedAt)}</span>
-                  </span>
-                  <Button variant="secondary" onClick={() => openCase(item.id)}>
-                    Abrir
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ) : null}
+        {error && !review ? <p className="form-error">{error}</p> : null}
+        {loading ? <p className="muted">Cargando la cola…</p> : null}
+
+        {!loading && !review ? (
+          <section className="moderator-board" aria-label="Cola de revisión">
+            <div className="moderator-board__bar">
+              <div className="moderator-tabs" role="tablist" aria-label="Estado de la revisión">
+                {TABS.map((item) => {
+                  const total =
+                    item.id === 'revision'
+                      ? counts.revision
+                      : item.id === 'correction'
+                        ? counts.correction
+                        : item.id === 'verified'
+                          ? counts.verified
+                          : items.length
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === item.id}
+                      className={tab === item.id ? 'moderator-tab moderator-tab--on' : 'moderator-tab'}
+                      onClick={() => setTab(item.id)}
+                    >
+                      {item.label} ({total})
+                    </button>
+                  )
+                })}
+              </div>
+              <Input
+                className="moderator-search"
+                value={query}
+                placeholder="Buscar por nombre..."
+                aria-label="Buscar por nombre"
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
+
+            {visible.length === 0 ? (
+              <p className="moderator-empty">No hay perfiles en esta vista.</p>
+            ) : (
+              <ul className="moderator-rows">
+                {visible.map((item) => {
+                  const evidences = (item.experienceCount || 0) + (item.certificationCount || 0)
+                  const open = item.status === 'en_revision_interna' || !item.status
+                  return (
+                    <li className="moderator-row" key={item.id}>
+                      <div className="moderator-row__who">
+                        <div className="moderator-avatar" aria-hidden="true">
+                          {initials(item.fullName)}
+                        </div>
+                        <div>
+                          <div className="moderator-row__name">
+                            <strong>{item.fullName}</strong>
+                            {ACADEMIC_LABELS[item.academicStatus] ? (
+                              <span className="moderator-pill">{ACADEMIC_LABELS[item.academicStatus]}</span>
+                            ) : null}
+                            {item.resubmitted ? <span className="moderator-pill">Reenviada</span> : null}
+                          </div>
+                          <p>{item.headline || 'Sin resumen'}</p>
+                        </div>
+                      </div>
+                      <div className="moderator-row__meta">
+                        <p>
+                          {countWord(item.competencyCount || 0, 'competencia', 'competencias')}
+                          {' · '}
+                          {countWord(evidences, 'evidencia', 'evidencias')}
+                        </p>
+                        <time dateTime={item.requestedAt}>
+                          <Clock aria-hidden="true" />
+                          {requestedLabel(item.requestedAt)}
+                        </time>
+                      </div>
+                      {open ? (
+                        <Button variant="primary" onClick={() => openCase(item.id)}>
+                          Revisar →
+                        </Button>
+                      ) : (
+                        <span className="moderator-state">{kycBadgeLabel(item.status)}</span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        ) : null}
+      </div>
 
       {review && profile ? (
         <section style={{ marginTop: 'var(--space-5)' }}>
+          {error ? <p className="form-error">{error}</p> : null}
           <div className="btn-group">
             <Button variant="ghost" onClick={() => setReview(null)}>
               Volver a la cola
