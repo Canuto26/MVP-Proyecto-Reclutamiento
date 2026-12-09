@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { X } from 'lucide-react'
 import { Shell } from '../../components/layout/Shell.jsx'
+import '../../styles/components/search-form.css'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Checkbox } from '../../components/ui/Checkbox.jsx'
@@ -119,126 +121,146 @@ export function SearchPage() {
   }
 
   return (
-    <Shell
-      nav={
-        <>
-          <Badge>Reclutador</Badge>
-          <Button variant="ghost" to="/inicio/reclutador">
-            Inicio
-          </Button>
-        </>
-      }
-    >
-      <p className="screen-tag">D0 · Búsqueda</p>
-      <h1>Qué busca la empresa</h1>
-      <p className="muted">
-        Estos criterios usan los mismos datos que declara el aspirante. Todavía no ordenan el listado.
-      </p>
-      {loading ? <p className="muted">Cargando…</p> : null}
-      {loadError ? <p className="field__error">{loadError}</p> : null}
-      {!loading && !loadError ? (
-        <form className="stack" style={{ marginTop: 'var(--space-5)' }} onSubmit={handleSave} noValidate>
-          <Field label="Especialidad" htmlFor="especialidad" error={errors.specialty}>
-            <Select
-              id="especialidad"
-              value={form.specialty}
-              onChange={(event) => update('specialty', event.target.value)}
-            >
-              <option value="">Selecciona</option>
-              <SpecialtyOptionGroups current={form.specialty} />
-            </Select>
-          </Field>
-          <Field label="Modalidad" htmlFor="modalidad" error={errors.workModality}>
-            <Select
-              id="modalidad"
-              value={form.workModality}
-              onChange={(event) => update('workModality', event.target.value)}
-            >
-              <option value="">Selecciona</option>
-              {WORK_MODALITY_OPTIONS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Disponibilidad del aspirante" htmlFor="disponibilidad" error={errors.availabilityStatus}>
-            <Select
-              id="disponibilidad"
-              value={form.availabilityStatus}
-              onChange={(event) => update('availabilityStatus', event.target.value)}
-            >
-              <option value="">Selecciona</option>
-              {AVAILABILITY_OPTIONS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Checkbox
-            id="exige-experiencia"
-            checked={form.requiresExperience}
-            onChange={(event) => update('requiresExperience', event.target.checked)}
-          >
-            Exige al menos una experiencia
-          </Checkbox>
-          <Checkbox
-            id="exige-certificacion"
-            checked={form.requiresCertification}
-            onChange={(event) => update('requiresCertification', event.target.checked)}
-          >
-            Exige al menos una certificación
-          </Checkbox>
-          <div className="chip-row">
-            {form.competencies.map((item) => (
-              <span className="chip" key={item.name}>
-                {item.name} <span className="chip__level">{levelLabel(item.level)}</span>
-                <button type="button" onClick={() => removeCompetency(item.name)}>
-                  Quitar
+    <Shell wide nav={<Badge>Reclutador</Badge>}>
+      <div className="search-form">
+        <header>
+          <Link className="search-form__back" to="/inicio/reclutador">
+            ← Volver al inicio
+          </Link>
+          <h1>Definir perfil de búsqueda</h1>
+          <p className="search-form__lead">
+            Configura los requisitos técnicos y condiciones del talento que busca tu organización
+            para agilizar tus recomendaciones.
+          </p>
+        </header>
+        {loading ? <p className="muted">Cargando…</p> : null}
+        {loadError ? <p className="field__error">{loadError}</p> : null}
+        {!loading && !loadError ? (
+          <form className="search-form" onSubmit={handleSave} noValidate>
+            <section className="search-card" aria-labelledby="search-conditions">
+              <h2 id="search-conditions">Condiciones y requisitos</h2>
+              <Field label="Especialidad principal" htmlFor="especialidad" error={errors.specialty}>
+                <Select
+                  id="especialidad"
+                  value={form.specialty}
+                  onChange={(event) => update('specialty', event.target.value)}
+                >
+                  <option value="">Selecciona</option>
+                  <SpecialtyOptionGroups current={form.specialty} />
+                </Select>
+              </Field>
+              <div className="search-grid-2">
+                <Field label="Modalidad" htmlFor="modalidad" error={errors.workModality}>
+                  <Select
+                    id="modalidad"
+                    value={form.workModality}
+                    onChange={(event) => update('workModality', event.target.value)}
+                  >
+                    <option value="">Selecciona</option>
+                    {WORK_MODALITY_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field
+                  label="Disponibilidad del aspirante"
+                  htmlFor="disponibilidad"
+                  error={errors.availabilityStatus}
+                >
+                  <Select
+                    id="disponibilidad"
+                    value={form.availabilityStatus}
+                    onChange={(event) => update('availabilityStatus', event.target.value)}
+                  >
+                    <option value="">Selecciona</option>
+                    {AVAILABILITY_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
+              <div className="search-checks">
+                <Checkbox
+                  id="exige-experiencia"
+                  checked={form.requiresExperience}
+                  onChange={(event) => update('requiresExperience', event.target.checked)}
+                >
+                  Exige al menos una experiencia
+                </Checkbox>
+                <Checkbox
+                  id="exige-certificacion"
+                  checked={form.requiresCertification}
+                  onChange={(event) => update('requiresCertification', event.target.checked)}
+                >
+                  Exige al menos una certificación
+                </Checkbox>
+              </div>
+            </section>
+
+            <section className="search-card" aria-labelledby="search-skills">
+              <h2 id="search-skills">Competencias requeridas</h2>
+              <p className="search-card__lead">
+                Selecciona las habilidades clave y el nivel mínimo esperado.
+              </p>
+              <div className="search-add">
+                <Field label="Competencia" htmlFor="competencia" error={errors.draftName}>
+                  <Select
+                    id="competencia"
+                    value={form.draftName}
+                    onChange={(event) => update('draftName', event.target.value)}
+                  >
+                    <option value="">Selecciona</option>
+                    <CompetencyOptionGroups current={form.draftName} />
+                  </Select>
+                </Field>
+                <Field label="Nivel" htmlFor="nivel">
+                  <Select
+                    id="nivel"
+                    value={form.draftLevel}
+                    onChange={(event) => update('draftLevel', event.target.value)}
+                  >
+                    {LEVEL_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <button type="button" className="search-add__button" onClick={addCompetency}>
+                  + Agregar
                 </button>
-              </span>
-            ))}
-          </div>
-          <div className="field-grid field-grid--2">
-            <Field label="Competencia" htmlFor="competencia" error={errors.draftName}>
-              <Select
-                id="competencia"
-                value={form.draftName}
-                onChange={(event) => update('draftName', event.target.value)}
-              >
-                <option value="">Selecciona</option>
-                <CompetencyOptionGroups current={form.draftName} />
-              </Select>
-            </Field>
-            <Field label="Nivel" htmlFor="nivel">
-              <Select
-                id="nivel"
-                value={form.draftLevel}
-                onChange={(event) => update('draftLevel', event.target.value)}
-              >
-                {LEVEL_OPTIONS.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-          <Button type="button" variant="secondary" onClick={addCompetency}>
-            Agregar competencia
-          </Button>
-          {errors.form ? <p className="field__error">{errors.form}</p> : null}
-          <div className="btn-group">
-            <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? 'Guardando…' : 'Guardar búsqueda'}
-            </Button>
-            <Button variant="secondary" to="/candidatos">
-              Explorar candidatos
-            </Button>
-          </div>
-        </form>
-      ) : null}
+              </div>
+              {form.competencies.length > 0 ? (
+                <div className="search-pills">
+                  {form.competencies.map((item) => (
+                    <span className="search-pill" key={item.name}>
+                      {item.name} · {levelLabel(item.level)}
+                      <button type="button" onClick={() => removeCompetency(item.name)}>
+                        <X aria-hidden="true" />
+                        <span className="sr-only">Quitar {item.name}</span>
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </section>
+
+            {errors.form ? <p className="field__error">{errors.form}</p> : null}
+            <div className="search-footer">
+              <Button variant="secondary" to="/candidatos">
+                Ir a explorar candidatos
+              </Button>
+              <Button type="submit" variant="primary" disabled={saving}>
+                {saving ? 'Guardando…' : 'Guardar búsqueda'}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </div>
     </Shell>
   )
 }

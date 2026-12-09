@@ -1,0 +1,148 @@
+.search-form {
+  display: grid;
+  gap: 1rem;
+  width: min(48rem, 100%);
+  margin-inline: auto;
+}
+
+.search-form__back {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.search-form__back:hover,
+.search-form__back:focus-visible {
+  color: var(--color-forest);
+}
+
+.search-form h1 {
+  margin: 0.15rem 0 0;
+  font-size: 1.7rem;
+}
+
+.search-form__lead {
+  margin: 0.4rem 0 0;
+  color: var(--color-muted);
+}
+
+.search-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  background: #ffffff;
+}
+
+.search-card h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 1.05rem;
+}
+
+.search-card__lead {
+  margin: -0.45rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.search-grid-2 {
+  display: grid;
+  gap: 1rem;
+}
+
+.search-checks {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 0.65rem;
+  background: #f8fafc;
+}
+
+.search-add {
+  display: grid;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.search-add__button {
+  min-height: 2.75rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid rgba(0, 89, 45, 0.18);
+  border-radius: 0.75rem;
+  background: #ecfdf5;
+  color: #00592d;
+  font: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.search-add__button:hover {
+  background: #d1fae5;
+}
+
+.search-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.search-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.4rem 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(0, 89, 45, 0.1);
+  color: #00592d;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.search-pill button {
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.search-pill button:hover,
+.search-pill button:focus-visible {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+}
+
+.search-pill svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.search-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+@media (min-width: 720px) {
+  .search-grid-2,
+  .search-checks {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .search-add {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 4fr) auto;
+  }
+}
