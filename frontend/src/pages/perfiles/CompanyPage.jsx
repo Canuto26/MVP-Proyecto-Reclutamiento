@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { Link2 } from 'lucide-react'
 import { Shell } from '../../components/layout/Shell.jsx'
+import '../../styles/components/company.css'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
@@ -103,95 +105,118 @@ export function CompanyPage() {
         </>
       }
     >
-      <p className="screen-tag">P7 · Perfil empresa</p>
-      <h1>Datos de tu organización</h1>
-      <p className="muted">Perfil ligero. Sin competencias ni KYC.</p>
+      <div className="company">
+        <div>
+          <Link className="company__back" to="/inicio/reclutador">
+            ← Volver al inicio
+          </Link>
+          <h1>Perfil de tu organización</h1>
+          <p className="company__lead">
+            Esta información identifica a tu empresa cuando envías mensajes de interés a los
+            aspirantes.
+          </p>
+        </div>
 
-      {loading ? <p className="muted">Cargando…</p> : null}
-      {loadError ? <p className="field__error">{loadError}</p> : null}
+        {loading ? <p className="muted">Cargando…</p> : null}
+        {loadError ? <p className="field__error">{loadError}</p> : null}
 
-      {!loading && !loadError ? (
-        <form className="stack" style={{ marginTop: 'var(--space-5)' }} onSubmit={handleSave} noValidate>
-          <Field label="Nombre del contacto" htmlFor="contacto" error={errors.contactName}>
-            <Input
-              id="contacto"
-              value={form.contactName}
-              maxLength={150}
-              onChange={(event) => update('contactName', event.target.value)}
-            />
-          </Field>
-          <Field label="Empresa / iniciativa" htmlFor="empresa" error={errors.companyName}>
-            <Input
-              id="empresa"
-              value={form.companyName}
-              maxLength={200}
-              onChange={(event) => update('companyName', event.target.value)}
-            />
-          </Field>
-          <div className="field-grid field-grid--2">
-            <Field label="Cargo" htmlFor="cargo">
-              <Input
-                id="cargo"
-                value={form.contactRole}
-                maxLength={120}
-                onChange={(event) => update('contactRole', event.target.value)}
-              />
-            </Field>
-            <Field label="Tipo" htmlFor="sector">
-              <Select
-                id="sector"
-                value={form.orgType}
-                onChange={(event) => update('orgType', event.target.value)}
+        {!loading && !loadError ? (
+          <form className="company-card" onSubmit={handleSave} noValidate>
+            <div className="company-block company-block--org">
+              <h2>Datos de la empresa</h2>
+              <div className="company-grid">
+                <Field label="Nombre de la empresa / iniciativa" htmlFor="empresa" error={errors.companyName}>
+                  <Input
+                    id="empresa"
+                    value={form.companyName}
+                    maxLength={200}
+                    onChange={(event) => update('companyName', event.target.value)}
+                  />
+                </Field>
+                <Field label="Tipo de organización" htmlFor="sector">
+                  <Select
+                    id="sector"
+                    value={form.orgType}
+                    onChange={(event) => update('orgType', event.target.value)}
+                  >
+                    <option value="">Selecciona</option>
+                    {ORG_TYPE_OPTIONS.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Municipio / zona" htmlFor="zona">
+                  <Input
+                    id="zona"
+                    placeholder="Ej. Ubaté, Bogotá, Remoto"
+                    value={form.zone}
+                    onChange={(event) => update('zone', event.target.value)}
+                  />
+                </Field>
+                <Field label="Sitio web o LinkedIn" htmlFor="web" error={errors.websiteUrl}>
+                  <div className="company-url">
+                    <Link2 aria-hidden="true" />
+                    <Input
+                      id="web"
+                      type="url"
+                      placeholder="https://linkedin.com/company/..."
+                      value={form.websiteUrl}
+                      onChange={(event) => update('websiteUrl', event.target.value)}
+                    />
+                  </div>
+                </Field>
+              </div>
+              <Field
+                label="Descripción corta"
+                htmlFor="desc"
+                action={<span className="company-count">{form.description.length} / 280</span>}
+                error={errors.description}
               >
-                <option value="">Selecciona</option>
-                {ORG_TYPE_OPTIONS.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-          <Field label="Municipio / zona" htmlFor="zona">
-            <Input
-              id="zona"
-              placeholder="Ubaté"
-              value={form.zone}
-              onChange={(event) => update('zone', event.target.value)}
-            />
-          </Field>
-          <Field label="Sitio web o LinkedIn" htmlFor="web" error={errors.websiteUrl}>
-            <Input
-              id="web"
-              type="url"
-              value={form.websiteUrl}
-              onChange={(event) => update('websiteUrl', event.target.value)}
-            />
-          </Field>
-          <Field
-            label="Descripción corta"
-            htmlFor="desc"
-            hint="Máx. 280 caracteres"
-            error={errors.description}
-          >
-            <Textarea
-              id="desc"
-              maxLength={280}
-              value={form.description}
-              onChange={(event) => update('description', event.target.value)}
-            />
-          </Field>
-          {errors.form ? <p className="field__error">{errors.form}</p> : null}
-          <div className="btn-group">
-            <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? 'Guardando…' : 'Guardar'}
-            </Button>
-            <Button variant="secondary" to="/inicio/reclutador">
-              Cancelar
-            </Button>
-          </div>
-        </form>
-      ) : null}
+                <Textarea
+                  id="desc"
+                  maxLength={280}
+                  value={form.description}
+                  onChange={(event) => update('description', event.target.value)}
+                />
+              </Field>
+            </div>
+
+            <div className="company-block">
+              <h2>Persona de contacto</h2>
+              <div className="company-grid">
+                <Field label="Nombre del contacto" htmlFor="contacto" error={errors.contactName}>
+                  <Input
+                    id="contacto"
+                    value={form.contactName}
+                    maxLength={150}
+                    onChange={(event) => update('contactName', event.target.value)}
+                  />
+                </Field>
+                <Field label="Cargo en la organización" htmlFor="cargo">
+                  <Input
+                    id="cargo"
+                    value={form.contactRole}
+                    maxLength={120}
+                    onChange={(event) => update('contactRole', event.target.value)}
+                  />
+                </Field>
+              </div>
+            </div>
+
+            {errors.form ? <p className="field__error">{errors.form}</p> : null}
+            <div className="company-footer">
+              <Button variant="secondary" to="/inicio/reclutador">
+                Cancelar
+              </Button>
+              <Button type="submit" variant="primary" disabled={saving}>
+                {saving ? 'Guardando…' : 'Guardar cambios'}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </div>
     </Shell>
   )
 }
