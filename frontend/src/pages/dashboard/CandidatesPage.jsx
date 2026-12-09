@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ShieldCheck } from 'lucide-react'
 import { Shell } from '../../components/layout/Shell.jsx'
-import { KycBadge } from '../../components/kyc/KycBadge.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
@@ -10,7 +10,8 @@ import { SpecialtyOptionGroups } from '../../components/ui/SpecialtyOptionGroups
 import { RecommendationModal } from './RecommendationModal.jsx'
 import { listCandidates } from '../../lib/dashboard.js'
 import { logoutAccount } from '../../lib/auth.js'
-import { recruiterKycHint } from '../../lib/kycLabels.js'
+import { kycBadgeLabel, kycBadgeVariant } from '../../lib/kycLabels.js'
+import '../../styles/components/explorer.css'
 import {
   AVAILABILITY_OPTIONS,
   WORK_MODALITY_OPTIONS,
@@ -41,6 +42,55 @@ const KYC_OPTIONS = [
   { value: 'no_solicitado', label: 'No verificado' },
   { value: 'rechazado', label: 'No aprobado' },
 ]
+
+function initials(name) {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+  if (!parts.length) return 'AP'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+}
+
+function hasFilters(filters) {
+  return Object.values(filters).some(Boolean)
+}
+
+function scoreTone(score) {
+  if (score >= 90) return 'high'
+  if (score >= 50) return 'mid'
+  return 'low'
+}
+
+function validationNote(status, source) {
+  if (status === 'verificado') {
+    if (source === 'interna') return 'Validado vía revisión académica'
+    if (source === 'github') return 'Validado vía GitHub'
+    if (source === 'linkedin') return 'Validado vía LinkedIn'
+    if (source === 'mixta') return 'Validado vía LinkedIn y GitHub'
+    return 'Validado'
+  }
+  if (status === 'en_revision_interna') return 'En revisión académica'
+  if (status === 'pendiente') return 'Solicitud en proceso'
+  if (status === 'rechazado') return 'No aprobado'
+  if (status === 'requiere_correccion') return 'Requiere corrección'
+  return ''
+}
+
+function SourceMark({ source }) {
+  if (source === 'github' || source === 'mixta') {
+    return (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          fill="currentColor"
+          d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"
+        />
+      </svg>
+    )
+  }
+  return <ShieldCheck aria-hidden="true" />
+}
 
 export function CandidatesPage() {
   const navigate = useNavigate()
@@ -94,8 +144,18 @@ export function CandidatesPage() {
     setApplied({ ...draft })
   }
 
+  function handleClear() {
+    setDraft(EMPTY_FILTERS)
+    setApplied(EMPTY_FILTERS)
+    setPage(1)
+  }
+
   const totalPages = Math.max(1, Math.ceil((payload.total || 0) / (payload.limit || PAGE_SIZE)))
   const items = payload.items || []
+  const limit = payload.limit || PAGE_SIZE
+  const rangeFrom = payload.total ? (page - 1) * limit + 1 : 0
+  const rangeTo = Math.min(page * limit, payload.total || 0)
+  const filtersActive = hasFilters(draft) || hasFilters(applied)
 
   return (
     <Shell
@@ -112,16 +172,18 @@ export function CandidatesPage() {
         </>
       }
     >
-      <div className="dashboard-layout">
-        <div className="dashboard-layout__head">
+      <div className="explorer">
+        <div className="explorer__head">
           <div>
-            <p className="screen-tag">D1 · Dashboard</p>
-            <h1 style={{ marginBottom: '0.25rem' }}>Candidatos</h1>
-            <p className="dashboard-layout__count">
-              {payload.total} resultado{payload.total === 1 ? '' : 's'} · índice de mayor a menor
-            </p>
+            <div className="explorer__title">
+              <h1>Explorar candidatos</h1>
+              <span className="explorer__count">
+                {payload.total} disponible{payload.total === 1 ? '' : 's'}
+              </span>
+            </div>
+            <p className="explorer__lead">Ordenados por afinidad y nivel de validación técnica.</p>
           </div>
-          <div className="btn-group">
+          <div className="explorer__actions">
             <Button variant="primary" onClick={() => setRecommendOpen(true)}>
               Pedir candidatos
             </Button>
@@ -134,9 +196,9 @@ export function CandidatesPage() {
           </div>
         </div>
 
-        <form className="filters" aria-label="Filtros" onSubmit={handleApply}>
-          <h2 className="filters__title">Filtros</h2>
-          <div className="filters__row">
+        <form className="explorer-filters" aria-label="Filtros" onSubmit={handleApply}>
+          <h2>Filtros</h2>
+          <div className="explorer-filters__grid">
             <Field label="Especialidad" htmlFor="esp">
               <Select
                 id="esp"
@@ -175,7 +237,7 @@ export function CandidatesPage() {
                 ))}
               </Select>
             </Field>
-            <Field label="Estado KYC" htmlFor="kyc">
+            <Field label="Verificación" htmlFor="kyc">
               <Select
                 id="kyc"
                 value={draft.kycStatus}
@@ -203,14 +265,16 @@ export function CandidatesPage() {
                 ))}
               </Select>
             </Field>
-            <div className="field" style={{ justifyContent: 'end' }}>
-              <label className="field__label" htmlFor="aplicar" style={{ visibility: 'hidden' }}>
-                Aplicar
-              </label>
-              <Button type="submit" variant="primary" block id="aplicar">
-                Aplicar
-              </Button>
-            </div>
+          </div>
+          <div className="explorer-filters__bar">
+            {filtersActive ? (
+              <button type="button" className="explorer-clear" onClick={handleClear}>
+                Limpiar filtros
+              </button>
+            ) : null}
+            <Button type="submit" variant="primary">
+              Aplicar
+            </Button>
           </div>
         </form>
 
@@ -234,66 +298,98 @@ export function CandidatesPage() {
         ) : null}
 
         {!loading && items.length > 0 ? (
-          <section className="candidate-list" aria-label="Listado">
-            {items.map((item) => (
-              <article className="candidate" key={item.id}>
-                <div className="candidate__top">
-                  <div>
-                    <h2 className="candidate__name">{item.fullName}</h2>
-                    <p className="candidate__headline">{item.headline || 'Sin resumen aún.'}</p>
-                    <p className="candidate__meta">
-                      {[item.primarySpecialty, availabilityLabel(item.availabilityStatus)]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
+          <section className="explorer-list" aria-label="Listado">
+            {items.map((item) => {
+              const note = validationNote(item.kycStatus, item.kycSource)
+              const score = item.compatibility?.score
+              return (
+                <article className="explorer-card" key={item.id}>
+                  <div className="explorer-card__identity">
+                    <div className="explorer-avatar" aria-hidden="true">
+                      {initials(item.fullName)}
+                    </div>
+                    <div className="explorer-card__body">
+                      <div className="explorer-card__name">
+                        <h2>{item.fullName}</h2>
+                        <Badge variant={kycBadgeVariant(item.kycStatus)}>
+                          {item.kycStatus === 'verificado'
+                            ? '✓ Verificado'
+                            : kycBadgeLabel(item.kycStatus)}
+                        </Badge>
+                      </div>
+                      <p className="explorer-card__headline">
+                        {item.headline || 'Sin resumen aún.'}
+                      </p>
+                      <p className="explorer-card__meta">
+                        {[item.primarySpecialty, availabilityLabel(item.availabilityStatus)]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                      {item.skills?.length > 0 || note ? (
+                        <div className="explorer-card__tags">
+                          {item.skills?.slice(0, 5).map((skill) => (
+                            <span className="explorer-skill" key={skill}>
+                              {skill}
+                            </span>
+                          ))}
+                          {note ? (
+                            <span className="explorer-source">
+                              <SourceMark source={item.kycSource} />
+                              {note}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
-                  <KycBadge status={item.kycStatus} />
-                  <span className="hint">
-                    {item.compatibility ? `Índice ${item.compatibility.score}/100` : 'Sin índice'}
-                  </span>
-                </div>
-                {item.skills?.length > 0 ? (
-                  <div className="chip-row">
-                    {item.skills.slice(0, 5).map((skill) => (
-                      <span className="chip" key={skill}>
-                        {skill}
-                      </span>
-                    ))}
+                  <div className="explorer-card__score">
+                    {Number.isInteger(score) ? (
+                      <div className={`explorer-score explorer-score--${scoreTone(score)}`}>
+                        <strong>Índice {score}/100</strong>
+                        <div className="explorer-score__bar" aria-hidden="true">
+                          <span style={{ width: `${score}%` }} />
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="explorer-score explorer-score--none">Sin índice</span>
+                    )}
+                    <Button
+                      variant={item.kycStatus === 'verificado' ? 'primary' : 'secondary'}
+                      to={`/candidatos/${item.id}`}
+                    >
+                      Ver ficha →
+                    </Button>
                   </div>
-                ) : null}
-                <div className="candidate__actions">
-                  <span className="hint">{recruiterKycHint(item.kycStatus, item.kycSource)}</span>
-                  <Button
-                    variant={item.kycStatus === 'verificado' ? 'primary' : 'secondary'}
-                    to={`/candidatos/${item.id}`}
-                  >
-                    Ver ficha
-                  </Button>
-                </div>
-              </article>
-            ))}
+                </article>
+              )
+            })}
           </section>
         ) : null}
 
-        {payload.total > payload.limit ? (
-          <div className="btn-group">
-            <Button
-              variant="ghost"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-            >
-              Anterior
-            </Button>
-            <span className="hint">
-              Página {page} de {totalPages}
+        {!loading && payload.total > limit ? (
+          <div className="explorer-pager">
+            <span className="explorer-pager__range">
+              Mostrando {rangeFrom}–{rangeTo} de {payload.total} candidatos
             </span>
-            <Button
-              variant="ghost"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => current + 1)}
-            >
-              Siguiente
-            </Button>
+            <div className="explorer-pager__nav">
+              <Button
+                variant="secondary"
+                disabled={page <= 1}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+              >
+                ← Anterior
+              </Button>
+              <span className="explorer-pager__page">
+                Página {page} de {totalPages}
+              </span>
+              <Button
+                variant="secondary"
+                disabled={page >= totalPages}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Siguiente →
+              </Button>
+            </div>
           </div>
         ) : null}
       </div>
