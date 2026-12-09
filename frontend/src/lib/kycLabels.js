@@ -19,9 +19,10 @@ export function kycBadgeLabel(status) {
 
 export function kycBadgeVariant(status) {
   if (status === 'verificado') return 'success'
-  if (status === 'pendiente' || status === 'en_revision_interna') return 'neutral'
-  if (status === 'requiere_correccion') return 'warning'
-  return 'warning'
+  if (status === 'pendiente') return 'warning'
+  if (status === 'en_revision_interna') return 'gold'
+  if (status === 'rechazado' || status === 'requiere_correccion') return 'danger'
+  return 'neutral'
 }
 
 export function kycSourceLabel(source) {

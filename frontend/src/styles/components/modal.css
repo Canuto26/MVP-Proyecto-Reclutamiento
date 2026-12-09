@@ -3,9 +3,7 @@
   display: grid;
   place-items: center;
   padding: var(--space-5);
-  background:
-    rgba(20, 32, 26, 0.45),
-    radial-gradient(800px 400px at 20% 0%, rgba(31, 107, 74, 0.2), transparent);
+  background: rgba(0, 72, 43, 0.46);
 }
 
 .modal {

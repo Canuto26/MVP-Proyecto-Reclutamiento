@@ -5,6 +5,7 @@ export {
   FORGOT_MESSAGE,
   LOGIN_ERROR_GENERIC,
   PROGRAMA_FIJO,
+  PROGRAMAS,
   homePathForRole,
   validateConsent,
   validatePasswords,

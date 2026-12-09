@@ -1,4 +1,6 @@
 export const GREEN = '#00592D'
+export const FOREST_MID = '#047857'
+export const EMERALD = '#16A34A'
 export const LIME = '#65A30D'
 export const LIME_BRIGHT = '#84BD00'
 export const AMBER = '#D97706'
@@ -6,7 +8,7 @@ export const GOLD = '#EAB308'
 export const CORAL = '#DC2626'
 export const MUTED = '#94A3B8'
 
-const GREEN_STOPS = ['#00592D', '#1B6B32', '#3F7A16', '#65A30D', '#84BD00', '#A8D12A', '#C5E36A']
+const GREEN_STOPS = [GREEN, FOREST_MID, EMERALD, LIME, LIME_BRIGHT]
 
 function mixHex(from, to, amount) {
   const channel = (hex, offset) => Number.parseInt(hex.slice(offset, offset + 2), 16)
@@ -41,6 +43,16 @@ export function shadeMonoSeries(items) {
     const amount = max === min ? 0 : (max - count) / (max - min)
     return { ...item, fill: greenShade(amount) }
   })
+}
+
+export function placeMissingLast(items) {
+  const named = []
+  const missing = []
+  for (const item of items || []) {
+    if (String(item.label || '').startsWith('Sin ')) missing.push(item)
+    else named.push(item)
+  }
+  return [...named, ...missing]
 }
 
 export function totalOf(items) {

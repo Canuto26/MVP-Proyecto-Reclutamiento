@@ -1,10 +1,13 @@
-export function Field({ label, htmlFor, hint, error, children }) {
+export function Field({ label, htmlFor, hint, error, action, children }) {
   return (
     <div className="field">
       {label ? (
-        <label className="field__label" htmlFor={htmlFor}>
-          {label}
-        </label>
+        <div className="field__head">
+          <label className="field__label" htmlFor={htmlFor}>
+            {label}
+          </label>
+          {action}
+        </div>
       ) : null}
       {children}
       {hint ? <p className="field__hint">{hint}</p> : null}

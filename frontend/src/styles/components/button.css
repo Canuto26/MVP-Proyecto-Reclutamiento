@@ -6,7 +6,7 @@
   min-height: 2.75rem;
   padding: 0.65rem 1.25rem;
   border-radius: var(--radius-md);
-  border: 1.5px solid transparent;
+  border: 1px solid transparent;
   font-family: var(--font-body);
   font-size: 1rem;
   font-weight: 600;
@@ -18,6 +18,11 @@
 
 .btn:active {
   transform: translateY(1px);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--color-lime-bright);
+  outline-offset: 2px;
 }
 
 .btn--primary {
@@ -37,9 +42,19 @@
 }
 
 .btn--secondary:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background: var(--color-accent-soft);
+  border-color: var(--color-forest);
+  color: var(--color-forest);
+  background: rgba(248, 250, 252, 0.8);
+}
+
+.btn--accent {
+  background: var(--color-lime-bright);
+  color: var(--color-forest-deep);
+}
+
+.btn--accent:hover {
+  background: var(--color-lime);
+  color: var(--color-forest-deep);
 }
 
 .btn--ghost {

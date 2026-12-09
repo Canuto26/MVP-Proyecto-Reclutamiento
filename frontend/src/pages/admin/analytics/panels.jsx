@@ -27,19 +27,15 @@ function counted(items, labelFor, fillFor) {
 
 export function AcademicSplit({ items }) {
   return (
-    <section className="rounded-xl border border-[#E2E8F0] bg-white p-6">
-      <h2 className="m-0 text-sm font-semibold text-[#00592D]">Situación académica</h2>
-      <div className="mt-4 flex flex-col overflow-hidden rounded-xl border border-[#E2E8F0] sm:min-h-16 sm:flex-row">
+    <section className="ui-card ui-card--pad">
+      <h2>Situación académica</h2>
+      <div className="split-row">
         {items.map((item) => (
           <Link
             key={item.key}
             to={`/inicio/administrador/${item.key}`}
             style={{ flexGrow: Math.max(Number(item.count) || 0, 1), color: '#ffffff' }}
-            className={
-              item.key === 'egresado'
-                ? 'flex min-h-14 min-w-32 items-center justify-center gap-2 bg-[#3F6212] px-4 text-sm font-semibold text-white no-underline hover:bg-[#365314] hover:text-white focus-visible:ring-2 focus-visible:ring-[#84BD00] focus-visible:ring-inset focus-visible:outline-none'
-                : 'flex min-h-14 min-w-32 items-center justify-center gap-2 bg-[#00592D] px-4 text-sm font-semibold text-white no-underline hover:bg-[#00482B] hover:text-white focus-visible:ring-2 focus-visible:ring-[#84BD00] focus-visible:ring-inset focus-visible:outline-none'
-            }
+            className={item.key === 'egresado' ? 'analytics-split is-mid' : 'analytics-split'}
             aria-label={`Abrir ${item.label}, ${item.count}`}
           >
             <span>{item.label}</span>
@@ -94,7 +90,7 @@ export function AspirantAnalytics({ aspirants }) {
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="analytics-grid analytics-grid--2">
         <ChartCard title="Disponibilidad">
           <DonutChart items={availability} total={totalOf(availability)} />
         </ChartCard>
@@ -102,7 +98,7 @@ export function AspirantAnalytics({ aspirants }) {
           <HorizontalBars items={modality} />
         </ChartCard>
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="analytics-grid analytics-grid--3">
         <ChartCard title="Completitud de perfil">
           <ColumnChart items={completeness} />
         </ChartCard>
@@ -113,7 +109,7 @@ export function AspirantAnalytics({ aspirants }) {
           <ProgressList items={links} total={aspirants.total} />
         </ChartCard>
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="analytics-grid analytics-grid--2">
         <ChartCard
           title="Especialidad"
           empty={aspirants.total === 0}
@@ -149,7 +145,7 @@ export function GroupTrends({ trends }) {
   const average = trends.compatibilityAverage
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="analytics-grid analytics-grid--2">
       <ChartCard
         title="Certificaciones"
         empty={certifications.length === 0}
@@ -176,7 +172,7 @@ export function GroupTrends({ trends }) {
         empty={average == null}
         emptyLabel="Sin búsqueda guardada."
       >
-        <p className="m-0 text-3xl font-semibold tabular-nums text-[#00592D]">{average}%</p>
+        <p className="stat-figure">{average}%</p>
       </ChartCard>
     </div>
   )
@@ -184,12 +180,12 @@ export function GroupTrends({ trends }) {
 
 export function RecruiterSplit({ total }) {
   return (
-    <section className="rounded-xl border border-[#E2E8F0] bg-white p-6">
-      <h2 className="m-0 text-sm font-semibold text-[#00592D]">Reclutadores</h2>
+    <section className="ui-card ui-card--pad">
+      <h2>Reclutadores</h2>
       <Link
         to="/inicio/administrador/reclutadores"
         style={{ color: '#ffffff' }}
-        className="mt-4 flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#00592D] px-4 text-sm font-semibold no-underline hover:bg-[#00482B] focus-visible:ring-2 focus-visible:ring-[#84BD00] focus-visible:ring-inset focus-visible:outline-none"
+        className="analytics-split is-block"
         aria-label={`Abrir Reclutadores, ${total}`}
       >
         <span>Reclutadores</span>
@@ -215,7 +211,7 @@ export function RecruiterAnalytics({ recruiters }) {
   }))
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="analytics-grid analytics-grid--2">
       <ChartCard title="Tipo de organización">
         <ColumnChart
           items={orgType.map((item) => ({
@@ -269,7 +265,7 @@ export function GraduateCuts({ slice }) {
   const people = totalOf(employment)
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="analytics-grid analytics-grid--2">
       <ChartCard title="Situación laboral" empty={people === 0}>
         <DonutChart items={employment} total={people} />
       </ChartCard>

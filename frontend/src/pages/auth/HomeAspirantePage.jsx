@@ -1,18 +1,49 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { KycBadge } from '../../components/kyc/KycBadge.jsx'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { logoutAccount } from '../../lib/auth.js'
-import { formatKycWhen, isOpenKyc, isResolvedKyc, kycEntryPath, KYC_NONE } from '../../lib/kycLabels.js'
+import { isOpenKyc, isResolvedKyc, kycEntryPath, KYC_NONE } from '../../lib/kycLabels.js'
 import { getAspirantProfile, listAspirantInterests } from '../../lib/profile.js'
+
+const WELCOME_KEY = 'apto-welcome-off'
+
+function greetingName(fullName) {
+  const name = String(fullName || '').trim()
+  if (!name) return ''
+  return name.split(/\s+/)[0]
+}
+
+function companyInitials(name) {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return '?'
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
+  return `${words[0][0]}${words[1][0]}`.toUpperCase()
+}
+
+function formatMessageWhen(iso) {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  const day = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' })
+    .format(date)
+    .replace('.', '')
+    .replace(' de ', ' ')
+  const time = date.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })
+  return `${day}, ${time}`
+}
 
 export function HomeAspirantePage() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [readyForKyc, setReadyForKyc] = useState(false)
   const [kycStatus, setKycStatus] = useState(KYC_NONE)
+  const [fullName, setFullName] = useState('')
+  const [completenessPct, setCompletenessPct] = useState(0)
   const [loaded, setLoaded] = useState(false)
+  const [welcomeOpen, setWelcomeOpen] = useState(false)
   const [messages, setMessages] = useState([])
   const [messagesError, setMessagesError] = useState('')
   const [messagesLoading, setMessagesLoading] = useState(true)
@@ -24,6 +55,8 @@ export function HomeAspirantePage() {
         if (!cancelled) {
           setReadyForKyc(Boolean(payload.readyForKyc))
           setKycStatus(payload.kycStatus || KYC_NONE)
+          setFullName(payload.profile?.fullName || '')
+          setCompletenessPct(payload.completenessPct ?? 0)
         }
       })
       .catch(() => {
@@ -57,6 +90,25 @@ export function HomeAspirantePage() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!loaded) return
+    const fromRegister = searchParams.get('welcome') === 'true'
+    const withoutProfile = completenessPct === 0 && kycStatus === KYC_NONE
+    if ((fromRegister || withoutProfile) && sessionStorage.getItem(WELCOME_KEY) !== '1') {
+      setWelcomeOpen(true)
+    }
+  }, [loaded, completenessPct, kycStatus, searchParams])
+
+  function dismissWelcome() {
+    setWelcomeOpen(false)
+    sessionStorage.setItem(WELCOME_KEY, '1')
+    if (searchParams.get('welcome')) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('welcome')
+      setSearchParams(next, { replace: true })
+    }
+  }
+
   async function handleLogout() {
     await logoutAccount()
     navigate('/login')
@@ -75,11 +127,26 @@ export function HomeAspirantePage() {
         </>
       }
     >
+      {welcomeOpen ? (
+        <div className="welcome-banner" role="status">
+          <p>¡Bienvenido a Apto.! Tu cuenta fue creada correctamente.</p>
+          <button type="button" onClick={dismissWelcome} aria-label="Cerrar">
+            ✕
+          </button>
+        </div>
+      ) : null}
       <div className="home-split">
-      <div>
-      <p className="screen-tag">A5 · Home aspirante</p>
-      <h1>Cuenta creada</h1>
-      <p className="muted">Siguiente paso: completa tu perfil profesional.</p>
+      <section className="home-card" aria-label="Tu estado y perfil">
+      <h1>{greetingName(fullName) ? `Hola, ${greetingName(fullName)}` : 'Panel de aspirante'}</h1>
+      <div className="progress">
+        <div className="progress__meta">
+          <span>Completitud</span>
+          <span>{completenessPct}%</span>
+        </div>
+        <div className="progress__track" aria-hidden="true">
+          <div className="progress__fill" style={{ width: `${completenessPct}%` }} />
+        </div>
+      </div>
       {loaded && isResolvedKyc(kycStatus) ? (
         <div className="banner">
           <p>
@@ -98,34 +165,29 @@ export function HomeAspirantePage() {
           </p>
         </div>
       ) : null}
-      {loaded && kycStatus === KYC_NONE && !readyForKyc ? (
-        <div className="banner">
-          <p>
-            Tu perfil está incompleto. Complétalo para poder solicitar verificación.{' '}
-            <Link to="/perfil">Completar perfil</Link>
-          </p>
-        </div>
-      ) : null}
       {loaded && kycStatus === KYC_NONE && readyForKyc ? (
         <div className="banner">
-          <p>
-            Tu perfil cumple el mínimo del MVP. Puedes solicitar verificación desde el editor.{' '}
-            <Link to="/perfil/editor">Ir al editor</Link>
-          </p>
+          <p>Tu perfil ya puede pasar a verificación.</p>
         </div>
       ) : null}
       <div className="btn-group">
-        <Button variant="primary" to="/perfil">
-          Completar perfil
+        <Button variant="primary" to={completenessPct === 0 ? '/perfil' : '/perfil/editor'}>
+          {completenessPct < 100 ? `Completar perfil (${completenessPct}%)` : 'Editar mi perfil'}
         </Button>
-        <Button variant="secondary" to="/perfil/editor">
-          Ir al editor
+        <Button
+          variant="secondary"
+          to={kycStatus === KYC_NONE ? '/perfil/vista-previa' : kycEntryPath(kycStatus)}
+        >
+          {kycStatus === KYC_NONE ? 'Ver mi perfil' : 'Ver estado de verificación'}
         </Button>
       </div>
-      </div>
+      </section>
 
-      <section aria-label="Mensajes de empresas">
-        <h2>Mensajes de empresas</h2>
+      <section className="home-card" aria-label="Mensajes de empresas">
+        <h2 className="inbox-heading">
+          Mensajes de empresas
+          {messagesLoading ? null : <span className="inbox-count">{messages.length}</span>}
+        </h2>
         <p className="muted">Aquí ves la empresa y el mensaje de cada interés registrado.</p>
         {messagesLoading ? <p className="muted">Cargando mensajes…</p> : null}
         {messagesError ? <p className="field__error">{messagesError}</p> : null}
@@ -133,12 +195,17 @@ export function HomeAspirantePage() {
           <p className="muted">Ninguna empresa ha registrado interés.</p>
         ) : null}
         {!messagesLoading && messages.length > 0 ? (
-          <div className="item-list">
+          <div className="inbox-list">
             {messages.map((item) => (
-              <article className="item" key={item.id}>
-                <p className="item__title">{item.companyName}</p>
-                <p className="item__meta">{formatKycWhen(item.createdAt)}</p>
-                <p className="item__body">{item.note || 'Sin mensaje.'}</p>
+              <article className="inbox-item" key={item.id}>
+                <div className="inbox-item__top">
+                  <span className="inbox-avatar" aria-hidden="true">
+                    {companyInitials(item.companyName)}
+                  </span>
+                  <p className="inbox-item__name">{item.companyName}</p>
+                  <p className="inbox-item__when">{formatMessageWhen(item.createdAt)}</p>
+                </div>
+                <p className="inbox-item__note">{item.note || 'Sin mensaje.'}</p>
               </article>
             ))}
           </div>

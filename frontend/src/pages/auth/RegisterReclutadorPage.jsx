@@ -4,9 +4,9 @@ import { FormBrand, FormPanel } from '../../components/layout/FormPanel.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Checkbox } from '../../components/ui/Checkbox.jsx'
 import { Field } from '../../components/ui/Field.jsx'
-import { Input } from '../../components/ui/Input.jsx'
+import { Input, PasswordInput } from '../../components/ui/Input.jsx'
 import { registerAccount, validateConsent, validatePasswords, validatePersonName } from '../../lib/auth.js'
-import { PasswordGuide, PasswordTip } from '../../components/auth/PasswordGuide.jsx'
+import { PasswordGuide } from '../../components/auth/PasswordGuide.jsx'
 import { CheckEmailNotice } from './CheckEmailNotice.jsx'
 import { clearRegisterDraft, readRegisterDraft, saveRegisterDraft } from '../../lib/registerDraft.js'
 
@@ -28,6 +28,7 @@ export function RegisterReclutadorPage() {
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [pendingConfirmation, setPendingConfirmation] = useState(null)
+  const [guideOpen, setGuideOpen] = useState(false)
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
@@ -104,10 +105,15 @@ export function RegisterReclutadorPage() {
   }
 
   return (
-    <main className="page page--center">
+    <main className="page page--center register-page">
       <div className="animate-in">
         <FormPanel wide>
-          <p className="screen-tag">A3b · Registro reclutador</p>
+          <div className="form-panel__top">
+            <Link className="form-panel__back" to="/registro">
+              ← Cambiar rol
+            </Link>
+            <p className="form-panel__step">Paso 2 de 2 · Reclutador</p>
+          </div>
           <FormBrand />
           <h1 className="form-panel__title">Cuenta para reclutadores</h1>
           <p className="form-panel__lead muted">Auth mínima: solo lo esencial para operar.</p>
@@ -162,35 +168,40 @@ export function RegisterReclutadorPage() {
                 onChange={(event) => update('contactRole', event.target.value)}
               />
             </Field>
-            <div className="field-grid field-grid--2">
-              <Field label="Contraseña" htmlFor="pass" error={errors.password}>
-                <PasswordTip role="reclutador">
-                  <Input
+            <div
+              className="stack"
+              onFocus={() => setGuideOpen(true)}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setGuideOpen(false)
+              }}
+            >
+              <div className="field-grid field-grid--2">
+                <Field label="Contraseña" htmlFor="pass" error={errors.password}>
+                  <PasswordInput
                     id="pass"
-                    type="password"
                     placeholder="Mín. 8 caracteres"
                     maxLength={72}
                     value={form.password}
                     onChange={(event) => update('password', event.target.value)}
                     autoComplete="new-password"
                   />
-                </PasswordTip>
-              </Field>
-              <Field label="Confirmar contraseña" htmlFor="pass2">
-                <Input
-                  id="pass2"
-                  type="password"
-                  value={form.confirm}
-                  maxLength={72}
-                  onChange={(event) => update('confirm', event.target.value)}
-                  autoComplete="new-password"
-                />
-              </Field>
+                </Field>
+                <Field label="Confirmar contraseña" htmlFor="pass2">
+                  <PasswordInput
+                    id="pass2"
+                    maxLength={72}
+                    value={form.confirm}
+                    onChange={(event) => update('confirm', event.target.value)}
+                    autoComplete="new-password"
+                  />
+                </Field>
+              </div>
+              <PasswordGuide
+                password={form.password}
+                context={{ name: form.contactName, email: form.email, company: form.companyName }}
+                details={guideOpen}
+              />
             </div>
-            <PasswordGuide
-              password={form.password}
-              context={{ name: form.contactName, email: form.email, company: form.companyName }}
-            />
             <Checkbox
               id="consent-reclutador"
               checked={form.consent}
@@ -204,7 +215,7 @@ export function RegisterReclutadorPage() {
               >
                 aviso de privacidad
               </Link>{' '}
-              y el tratamiento de datos del piloto.
+              y el tratamiento de mis datos personales.
             </Checkbox>
             {errors.consent ? <p className="field__error">{errors.consent}</p> : null}
             <Button type="submit" variant="primary" block disabled={submitting}>

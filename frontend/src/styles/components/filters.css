@@ -1,8 +1,8 @@
 .filters {
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background: rgba(255, 255, 255, 0.85);
+  gap: var(--space-6);
+  padding: var(--space-6);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
 }
@@ -33,7 +33,7 @@
 
 .dashboard-layout {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-6);
 }
 
 .dashboard-layout__head {

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FormBrand, FormPanel } from '../../components/layout/FormPanel.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
-import { Input } from '../../components/ui/Input.jsx'
+import { Input, PasswordInput } from '../../components/ui/Input.jsx'
 import { homePathForRole, LOGIN_ERROR_GENERIC, loginAccount } from '../../lib/auth.js'
 
 export function LoginPage() {
@@ -41,11 +41,15 @@ export function LoginPage() {
   }
 
   return (
-    <main className="page page--center">
+    <main className="page page--center login-page">
       <div className="animate-in">
         <FormPanel>
-          <p className="screen-tag">A1 · Login</p>
-          <FormBrand />
+          <div className="form-panel__top">
+            <FormBrand />
+            <Link className="form-panel__back" to="/">
+              ← Volver al inicio
+            </Link>
+          </div>
           <h1 className="form-panel__title">Iniciar sesión</h1>
           <p className="form-panel__lead muted">Ingresa con el correo de tu cuenta.</p>
           {notice ? <p className="hint">{notice}</p> : null}
@@ -60,22 +64,26 @@ export function LoginPage() {
                 autoComplete="email"
               />
             </Field>
-            <Field label="Contraseña" htmlFor="password">
-              <Input
+            <Field
+              label="Contraseña"
+              htmlFor="password"
+              action={
+                <Link className="field__action" to="/recuperar">
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              }
+            >
+              <PasswordInput
                 id="password"
-                type="password"
                 placeholder="••••••••"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="current-password"
               />
             </Field>
-            <p className="hint">
-              <Link to="/recuperar">¿Olvidaste tu contraseña?</Link>
-            </p>
             {error ? <p className="field__error">{error}</p> : null}
             <Button type="submit" variant="primary" block disabled={submitting}>
-              {submitting ? 'Entrando…' : 'Entrar'}
+              {submitting ? 'Iniciando sesión…' : 'Iniciar sesión'}
             </Button>
           </form>
           <div className="form-panel__footer">
@@ -84,6 +92,9 @@ export function LoginPage() {
             </p>
           </div>
         </FormPanel>
+        <p className="login-page__mark">
+          Universidad de Cundinamarca • Seccional Ubaté — Ingeniería de Sistemas
+        </p>
       </div>
     </main>
   )

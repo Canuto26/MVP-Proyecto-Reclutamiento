@@ -1,29 +1,62 @@
 .form-panel {
   width: min(var(--max-form), 100%);
   padding: var(--space-6);
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(197, 208, 202, 0.65);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(8px);
 }
 
 .form-panel--wide {
   width: min(560px, 100%);
 }
 
+.register-page .form-panel--wide {
+  width: 100%;
+}
+
+.form-panel__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.form-panel__back {
+  margin-top: 0.4rem;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.form-panel__back:hover,
+.form-panel__back:focus-visible {
+  color: var(--color-forest);
+}
+
+.form-panel__step {
+  margin: 0.4rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .form-panel__brand {
   font-family: var(--font-display);
   font-size: 1.5rem;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   margin: 0 0 var(--space-2);
-  color: var(--color-ink);
+  color: var(--color-forest);
   text-decoration: none;
   display: inline-block;
 }
 
 .form-panel__brand span {
-  color: var(--color-accent);
+  color: var(--color-lime-bright);
 }
 
 .form-panel__title {

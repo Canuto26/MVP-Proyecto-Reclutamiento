@@ -65,13 +65,13 @@
 }
 
 .status-panel--success {
-  border-color: rgba(31, 107, 74, 0.35);
+  border-color: rgba(0, 89, 45, 0.28);
   background: linear-gradient(160deg, #fff 0%, var(--color-accent-soft) 100%);
 }
 
 .status-panel--danger {
-  border-color: rgba(155, 44, 44, 0.3);
-  background: linear-gradient(160deg, #fff 0%, #f8eaea 100%);
+  border-color: rgba(220, 38, 38, 0.28);
+  background: linear-gradient(160deg, #fff 0%, rgba(220, 38, 38, 0.08) 100%);
 }
 
 .status-panel--warn {

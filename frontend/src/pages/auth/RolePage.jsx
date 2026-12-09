@@ -1,3 +1,4 @@
+import { Briefcase, GraduationCap } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { FormPanel, FormBrand } from '../../components/layout/FormPanel.jsx'
 import { RoleOption } from '../../components/auth/RoleOption.jsx'
@@ -7,20 +8,27 @@ export function RolePage() {
     <main className="page page--center">
       <div className="animate-in">
         <FormPanel wide>
-          <p className="screen-tag">A2 · Rol</p>
-          <FormBrand />
+          <div className="form-panel__top">
+            <FormBrand />
+            <Link className="form-panel__back" to="/">
+              ← Volver al inicio
+            </Link>
+          </div>
           <h1 className="form-panel__title">¿Cómo vas a usar Apto?</h1>
           <p className="form-panel__lead muted">
-            Elige un rol. En el MVP no se puede cambiar después.
+            Selecciona cómo vas a participar. Esta elección definirá el tipo de cuenta y no podrá
+            modificarse más adelante.
           </p>
           <div className="role-options">
             <RoleOption
               to="/registro/aspirante"
+              icon={GraduationCap}
               title="Soy estudiante o egresado"
               description="Construye un perfil verificable de competencias técnicas (Ingeniería de Sistemas — Ubaté)."
             />
             <RoleOption
               to="/registro/reclutador"
+              icon={Briefcase}
               title="Soy reclutador o empresa"
               description="Cuenta ligera para explorar candidatos verificados cuando estén disponibles."
             />

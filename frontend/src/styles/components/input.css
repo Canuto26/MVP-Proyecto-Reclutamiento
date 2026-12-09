@@ -2,7 +2,7 @@
   width: 100%;
   min-height: 2.75rem;
   padding: 0.65rem 0.9rem;
-  border: 1.5px solid var(--color-border);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-ink);
@@ -13,12 +13,82 @@
 
 .input:focus {
   outline: none;
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px rgba(31, 107, 74, 0.18);
+  border-color: var(--color-forest);
+  box-shadow: 0 0 0 2px rgba(0, 89, 45, 0.2);
+}
+
+.input-secret {
+  position: relative;
+}
+
+.input-secret .input {
+  padding-right: 2.75rem;
+}
+
+.input-secret__toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-muted);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.input-secret__toggle:hover,
+.input-secret__toggle:focus-visible {
+  color: var(--color-forest);
+  background: rgba(0, 89, 45, 0.08);
+}
+
+.input-secret__toggle svg {
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 .input::placeholder {
-  color: #8a9790;
+  color: var(--color-neutral);
+}
+
+.input--readonly {
+  background: #f8fafc;
+  color: #475569;
+  cursor: not-allowed;
+}
+
+.input-fixed {
+  position: relative;
+}
+
+.input-fixed .input {
+  padding-right: 5.25rem;
+}
+
+.input-fixed__badge {
+  position: absolute;
+  top: 50%;
+  right: 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 600;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.input-fixed__badge svg {
+  width: 0.85rem;
+  height: 0.85rem;
 }
 
 .input--textarea {
@@ -29,7 +99,7 @@
 
 .select {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%235C6B63' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23475569' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.9rem center;
   padding-right: 2.4rem;

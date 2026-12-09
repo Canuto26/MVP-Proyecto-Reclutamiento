@@ -12,7 +12,7 @@ import {
   YAxis,
 } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card.jsx'
-import { MUTED, greenShade, percentOf, shadeMonoSeries } from './format.js'
+import { MUTED, greenShade, percentOf, placeMissingLast, shadeMonoSeries } from './format.js'
 
 function CleanTooltip({ active, payload }) {
   if (!active || !payload?.length) return null
@@ -26,16 +26,43 @@ function CleanTooltip({ active, payload }) {
   )
 }
 
-function axisTick(value) {
-  const text = String(value)
-  return text.length > 24 ? `${text.slice(0, 22)}…` : text
+function wrapLabel(value, width) {
+  const words = String(value ?? '').split(/\s+/).filter(Boolean)
+  if (words.length === 0) return ['']
+  const lines = []
+  let current = words[0]
+  for (const word of words.slice(1)) {
+    const next = `${current} ${word}`
+    if (next.length <= width) current = next
+    else {
+      lines.push(current)
+      current = word
+    }
+  }
+  lines.push(current)
+  if (lines.length <= 2) return lines
+  return [lines[0], lines.slice(1).join(' ')]
+}
+
+function WrappedTick({ x, y, payload, width = 22, anchor = 'end' }) {
+  const lines = wrapLabel(payload?.value, width)
+  const start = lines.length > 1 ? -7 : 4
+  return (
+    <text x={x} y={y} textAnchor={anchor} fill="#475569" fontSize={12}>
+      {lines.map((line, index) => (
+        <tspan key={`${line}-${index}`} x={x} dy={index === 0 ? start : 14}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  )
 }
 
 export function EmptyState({ label }) {
   return (
-    <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-4 py-8 text-center">
-      <Inbox className="size-5 text-[#94A3B8]" aria-hidden="true" />
-      <p className="m-0 text-sm text-[#64748B]">{label}</p>
+    <div className="chart-empty">
+      <Inbox className="size-5" aria-hidden="true" />
+      <p>{label}</p>
     </div>
   )
 }
@@ -52,10 +79,11 @@ export function ChartCard({ title, children, empty = false, emptyLabel = 'Sin re
 }
 
 export function DonutChart({ items, total }) {
-  const chartItems = total > 0 ? items : [{ label: '', count: 1, fill: '#E2E8F0', placeholder: true }]
+  const ordered = placeMissingLast(items)
+  const chartItems = total > 0 ? ordered : [{ label: '', count: 1, fill: '#E2E8F0', placeholder: true }]
   return (
-    <div className="grid items-center gap-4 sm:grid-cols-2">
-      <div className="relative h-56">
+    <div className="donut-layout">
+      <div className="donut-frame">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -75,19 +103,19 @@ export function DonutChart({ items, total }) {
             {total > 0 ? <Tooltip content={<CleanTooltip />} /> : null}
           </PieChart>
         </ResponsiveContainer>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-3xl font-semibold tabular-nums text-[#00592D]">{total}</span>
-          <span className="text-xs text-[#64748B]">Total</span>
+        <div className="donut-center">
+          <span className="stat-figure">{total}</span>
+          <span className="donut-caption">Total</span>
         </div>
       </div>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {items.map((item) => (
-          <li key={item.label} className="flex items-center justify-between gap-3 text-sm">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="size-2.5 shrink-0 rounded-full" style={{ background: item.fill }} />
-              <span className="truncate">{item.label}</span>
+      <ul className="legend">
+        {ordered.map((item) => (
+          <li key={item.label}>
+            <span className="legend-name">
+              <span className="legend-swatch" style={{ background: item.fill }} />
+              <span className="legend-label">{item.label}</span>
             </span>
-            <span className="tabular-nums font-semibold text-[#1E293B]">{item.count}</span>
+            <span className="legend-count">{item.count}</span>
           </li>
         ))}
       </ul>
@@ -96,8 +124,8 @@ export function DonutChart({ items, total }) {
 }
 
 export function HorizontalBars({ items, scroll = false }) {
-  const shaded = shadeMonoSeries(items)
-  const height = Math.max(shaded.length * 36, 120)
+  const shaded = shadeMonoSeries(placeMissingLast(items))
+  const height = Math.max(shaded.length * 48, 140)
   const chart = (
     <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
@@ -106,13 +134,12 @@ export function HorizontalBars({ items, scroll = false }) {
           <YAxis
             type="category"
             dataKey="label"
-            width={156}
+            width={196}
             axisLine={false}
             tickLine={false}
-            tickFormatter={axisTick}
-            tick={{ fill: '#1E293B', fontSize: 12 }}
+            tick={<WrappedTick />}
           />
-          <Tooltip content={<CleanTooltip />} cursor={{ fill: '#F8FAFC' }} />
+          <Tooltip content={<CleanTooltip />} cursor={{ fill: 'rgba(241, 245, 249, 0.8)' }} />
           <Bar dataKey="count" radius={[0, 8, 8, 0]} barSize={12} isAnimationActive={false}>
             {shaded.map((item) => (
               <Cell key={item.label} fill={item.fill || MUTED} />
@@ -133,20 +160,20 @@ export function HorizontalBars({ items, scroll = false }) {
 }
 
 export function ColumnChart({ items }) {
-  const shaded = shadeMonoSeries(items)
+  const shaded = shadeMonoSeries(placeMissingLast(items))
   return (
-    <div className="h-60">
+    <div className="h-64">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={shaded} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
+        <BarChart data={shaded} margin={{ top: 8, right: 8, bottom: 28, left: 0 }}>
           <XAxis
             dataKey="short"
             axisLine={false}
             tickLine={false}
             interval={0}
-            tick={{ fill: '#64748B', fontSize: 12 }}
+            tick={<WrappedTick width={14} anchor="middle" />}
           />
           <YAxis allowDecimals={false} axisLine={false} tickLine={false} width={28} tick={{ fill: '#94A3B8', fontSize: 12 }} />
-          <Tooltip content={<CleanTooltip />} cursor={{ fill: '#F8FAFC' }} />
+          <Tooltip content={<CleanTooltip />} cursor={{ fill: 'rgba(241, 245, 249, 0.8)' }} />
           <Bar dataKey="count" radius={[8, 8, 0, 0]} maxBarSize={36} isAnimationActive={false}>
             {shaded.map((item) => (
               <Cell key={item.label} fill={item.fill || '#00592D'} />
@@ -163,7 +190,7 @@ export function ProgressList({ items, total }) {
   const max = counts.length ? Math.max(...counts) : 0
   const min = counts.length ? Math.min(...counts) : 0
   return (
-    <ul className="m-0 flex list-none flex-col gap-4 p-0">
+    <ul className="meter-list">
       {items.map((item) => {
         const count = Number(item.count) || 0
         const pct = percentOf(count, total)

@@ -40,30 +40,35 @@ export function PasswordTip({ role = 'neutral', children }) {
   )
 }
 
-export function PasswordGuide({ password, context }) {
+export function PasswordGuide({ password, context, details = true }) {
   const report = inspectPassword(password, context)
   const started = String(password || '').length > 0
+  const strength = report.strength
 
   return (
     <div className="password-guide">
-      <ul className="password-guide__list">
-        {report.items.map((item) => {
-          const state = !started ? '' : item.met ? ' password-guide__item--met' : ' password-guide__item--miss'
-          return (
-            <li className={`password-guide__item${state}`} key={item.id}>
-              {item.met && started ? 'Cumple: ' : 'Pendiente: '}
-              {item.label}
-            </li>
-          )
-        })}
-      </ul>
-      {report.strength ? (
-        <div>
-          <p className="password-guide__label">Fortaleza: {STRENGTH_LABEL[report.strength]}</p>
-          <div className="password-guide__track" aria-hidden="true">
-            <div className={`password-guide__fill password-guide__fill--${report.strength}`} />
-          </div>
+      <div>
+        <p className="password-guide__label">
+          {strength ? `Fortaleza: ${STRENGTH_LABEL[strength]}` : 'Fortaleza'}
+        </p>
+        <div className="password-guide__track" aria-hidden="true">
+          {strength ? (
+            <div className={`password-guide__fill password-guide__fill--${strength}`} />
+          ) : null}
         </div>
+      </div>
+      {details ? (
+        <ul className="password-guide__list password-guide__list--compact">
+          {report.items.map((item) => {
+            const state = !started ? '' : item.met ? ' password-guide__item--met' : ' password-guide__item--miss'
+            return (
+              <li className={`password-guide__item${state}`} key={item.id}>
+                {item.met && started ? 'Cumple: ' : 'Pendiente: '}
+                {item.label}
+              </li>
+            )
+          })}
+        </ul>
       ) : null}
     </div>
   )

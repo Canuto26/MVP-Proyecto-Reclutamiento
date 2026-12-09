@@ -4,15 +4,15 @@ import { FormBrand, FormPanel } from '../../components/layout/FormPanel.jsx'
 import { Button } from '../../components/ui/Button.jsx'
 import { Checkbox } from '../../components/ui/Checkbox.jsx'
 import { Field } from '../../components/ui/Field.jsx'
-import { Input, Select } from '../../components/ui/Input.jsx'
+import { Input, PasswordInput, Select } from '../../components/ui/Input.jsx'
 import {
-  PROGRAMA_FIJO,
+  PROGRAMAS,
   registerAccount,
   validateConsent,
   validatePasswords,
   validatePersonName,
 } from '../../lib/auth.js'
-import { PasswordGuide, PasswordTip } from '../../components/auth/PasswordGuide.jsx'
+import { PasswordGuide } from '../../components/auth/PasswordGuide.jsx'
 import { CheckEmailNotice } from './CheckEmailNotice.jsx'
 import { clearRegisterDraft, readRegisterDraft, saveRegisterDraft } from '../../lib/registerDraft.js'
 
@@ -22,18 +22,20 @@ const INITIAL = {
   password: '',
   confirm: '',
   academicStatus: '',
-  program: PROGRAMA_FIJO,
+  program: '',
   consent: false,
 }
 
 export function RegisterAspirantePage() {
   const [form, setForm] = useState(() => {
     const draft = readRegisterDraft('/registro/aspirante')
-    return draft ? { ...INITIAL, ...draft, program: PROGRAMA_FIJO } : INITIAL
+    const program = PROGRAMAS.includes(draft?.program) ? draft.program : ''
+    return draft ? { ...INITIAL, ...draft, program } : INITIAL
   })
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [pendingConfirmation, setPendingConfirmation] = useState(null)
+  const [guideOpen, setGuideOpen] = useState(false)
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }))
@@ -47,6 +49,7 @@ export function RegisterAspirantePage() {
     if (nameError) nextErrors.fullName = nameError
     if (!form.email.trim()) nextErrors.email = 'Ingresa un correo electrónico.'
     if (!form.academicStatus) nextErrors.academicStatus = 'Selecciona tu condición académica.'
+    if (!PROGRAMAS.includes(form.program)) nextErrors.program = 'Selecciona el programa.'
 
     const passwordError = validatePasswords(form.password, form.confirm, {
       name: form.fullName,
@@ -109,10 +112,15 @@ export function RegisterAspirantePage() {
   }
 
   return (
-    <main className="page page--center">
+    <main className="page page--center register-page">
       <div className="animate-in">
         <FormPanel wide>
-          <p className="screen-tag">A3a · Registro aspirante</p>
+          <div className="form-panel__top">
+            <Link className="form-panel__back" to="/registro">
+              ← Cambiar rol
+            </Link>
+            <p className="form-panel__step">Paso 2 de 2 · Aspirante</p>
+          </div>
           <FormBrand />
           <h1 className="form-panel__title">Crea tu cuenta</h1>
           <p className="form-panel__lead muted">
@@ -123,7 +131,7 @@ export function RegisterAspirantePage() {
               <Input
                 id="nombre"
                 type="text"
-                placeholder="William Steven Villamil"
+                placeholder="Ej. Camila Andrea Rodríguez"
                 value={form.fullName}
                 maxLength={150}
                 onChange={(event) => update('fullName', event.target.value)}
@@ -134,62 +142,76 @@ export function RegisterAspirantePage() {
               <Input
                 id="email"
                 type="email"
-                placeholder="tu@correo.com"
+                placeholder="nombre@ucundinamarca.edu.co"
                 value={form.email}
                 maxLength={150}
                 onChange={(event) => update('email', event.target.value)}
                 autoComplete="email"
               />
             </Field>
-            <div className="field-grid field-grid--2">
-              <Field label="Contraseña" htmlFor="pass" error={errors.password}>
-                <PasswordTip role="aspirante">
-                  <Input
+            <div
+              className="stack"
+              onFocus={() => setGuideOpen(true)}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setGuideOpen(false)
+              }}
+            >
+              <div className="field-grid field-grid--2">
+                <Field label="Contraseña" htmlFor="pass" error={errors.password}>
+                  <PasswordInput
                     id="pass"
-                    type="password"
                     placeholder="Mín. 8 caracteres"
                     maxLength={72}
                     value={form.password}
                     onChange={(event) => update('password', event.target.value)}
                     autoComplete="new-password"
                   />
-                </PasswordTip>
-              </Field>
-              <Field label="Confirmar contraseña" htmlFor="pass2">
-                <Input
-                  id="pass2"
-                  type="password"
-                  maxLength={72}
-                  value={form.confirm}
-                  onChange={(event) => update('confirm', event.target.value)}
-                  autoComplete="new-password"
-                />
-              </Field>
+                </Field>
+                <Field label="Confirmar contraseña" htmlFor="pass2">
+                  <PasswordInput
+                    id="pass2"
+                    maxLength={72}
+                    value={form.confirm}
+                    onChange={(event) => update('confirm', event.target.value)}
+                    autoComplete="new-password"
+                  />
+                </Field>
+              </div>
+              <PasswordGuide
+                password={form.password}
+                context={{ name: form.fullName, email: form.email }}
+                details={guideOpen}
+              />
             </div>
-            <PasswordGuide
-              password={form.password}
-              context={{ name: form.fullName, email: form.email }}
-            />
-            <div className="field-grid field-grid--2">
-              <Field
-                label="Condición académica"
-                htmlFor="condicion"
-                error={errors.academicStatus}
+            <Field
+              label="Condición académica"
+              htmlFor="condicion"
+              error={errors.academicStatus}
+            >
+              <Select
+                id="condicion"
+                value={form.academicStatus}
+                onChange={(event) => update('academicStatus', event.target.value)}
               >
-                <Select
-                  id="condicion"
-                  value={form.academicStatus}
-                  onChange={(event) => update('academicStatus', event.target.value)}
-                >
-                  <option value="">Selecciona</option>
-                  <option value="estudiante">Estudiante</option>
-                  <option value="egresado">Egresado</option>
-                </Select>
-              </Field>
-              <Field label="Programa" htmlFor="programa">
-                <Input id="programa" type="text" value={form.program} readOnly />
-              </Field>
-            </div>
+                <option value="">Selecciona</option>
+                <option value="estudiante">Estudiante</option>
+                <option value="egresado">Egresado</option>
+              </Select>
+            </Field>
+            <Field label="Programa" htmlFor="programa" error={errors.program}>
+              <Select
+                id="programa"
+                value={form.program}
+                onChange={(event) => update('program', event.target.value)}
+              >
+                <option value="">Selecciona</option>
+                {PROGRAMAS.map((program) => (
+                  <option key={program} value={program}>
+                    {program}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <Checkbox
               id="consent-aspirante"
               checked={form.consent}
@@ -203,9 +225,7 @@ export function RegisterAspirantePage() {
               >
                 aviso de privacidad
               </Link>{' '}
-              y el tratamiento de
-              datos del piloto. El correo de cuenta podrá mostrarse a un reclutador solo si registra
-              interés; no se lista en el explorador de candidatos.
+              y el tratamiento de mis datos personales.
             </Checkbox>
             {errors.consent ? <p className="field__error">{errors.consent}</p> : null}
             <Button type="submit" variant="primary" block disabled={submitting}>

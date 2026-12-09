@@ -3,7 +3,7 @@
   text-align: center;
   border: 1.5px dashed var(--color-border);
   border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--color-surface);
 }
 
 .empty-state__title {

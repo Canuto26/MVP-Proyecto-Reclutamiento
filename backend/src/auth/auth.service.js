@@ -8,6 +8,11 @@ import { getAspirantProfileSummary } from '../profile/profile.service.js'
 import { passwordError } from './passwordPolicy.js'
 
 export const PROGRAMA_FIJO = 'Ingeniería de Sistemas — Ubaté'
+const PROGRAMAS = new Set([
+  'Ingeniería de Sistemas',
+  'Ingeniería de Sistemas y Computación',
+  PROGRAMA_FIJO,
+])
 export const FORGOT_MESSAGE = 'Si el correo existe, recibirás instrucciones.'
 export const REGISTER_MESSAGE =
   'Revisa tu correo e ingresa el código para empezar la sesión.'
@@ -77,7 +82,11 @@ export function validateRegisterBody(body) {
   if (role === 'aspirante') {
     const fullName = String(body?.aspirante?.fullName || '').trim()
     const academicStatus = body?.aspirante?.academicStatus
-    const program = String(body?.aspirante?.program || PROGRAMA_FIJO).trim() || PROGRAMA_FIJO
+    let program = String(body?.aspirante?.program || '').trim()
+    if (!program) program = PROGRAMA_FIJO
+    else if (!PROGRAMAS.has(program)) {
+      details.push(fieldError('aspirante.program', 'Selecciona el programa.'))
+    }
     const fullNameError = personNameError(fullName, 'Ingresa tu nombre completo.')
     if (fullNameError) details.push(fieldError('aspirante.fullName', fullNameError))
     if (academicStatus !== 'estudiante' && academicStatus !== 'egresado') {

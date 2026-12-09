@@ -12,14 +12,11 @@ body {
   margin: 0;
   min-height: 100vh;
   font-family: var(--font-body);
-  font-size: 1.05rem;
+  font-size: 1rem;
   line-height: 1.5;
   color: var(--color-ink);
-  background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(31, 107, 74, 0.14), transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, rgba(196, 92, 38, 0.08), transparent 50%),
-    linear-gradient(165deg, var(--color-bg) 0%, var(--color-bg-deep) 100%);
-  background-attachment: fixed;
+  background: var(--color-bg);
+  font-variant-numeric: tabular-nums;
 }
 
 img {
@@ -41,10 +38,20 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 600;
-  line-height: 1.15;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
   margin: 0 0 var(--space-3);
+}
+
+h1 {
+  font-weight: 700;
   color: var(--color-ink);
+}
+
+h2,
+h3 {
+  font-weight: 600;
+  color: var(--color-ink-soft);
 }
 
 p {
@@ -76,6 +83,29 @@ p {
   display: grid;
   place-items: center;
   padding: var(--space-6) var(--space-4);
+}
+
+.register-page {
+  align-items: start;
+  justify-items: center;
+}
+
+.register-page > .animate-in {
+  width: min(36rem, 100%);
+  margin-inline: auto;
+}
+
+.login-page {
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(0, 89, 45, 0.09), transparent 46%),
+    #f8fafc;
+}
+
+.login-page__mark {
+  margin: 1.15rem 0 0;
+  color: var(--color-neutral);
+  font-size: 0.75rem;
+  text-align: center;
 }
 
 .stack {

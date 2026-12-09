@@ -1,4 +1,8 @@
 export const PROGRAMA_FIJO = 'Ingeniería de Sistemas — Ubaté'
+export const PROGRAMAS = [
+  'Ingeniería de Sistemas',
+  'Ingeniería de Sistemas y Computación',
+]
 export const LOGIN_ERROR_GENERIC = 'Correo o contraseña incorrectos.'
 export const FORGOT_MESSAGE = 'Si el correo existe, recibirás instrucciones.'
 

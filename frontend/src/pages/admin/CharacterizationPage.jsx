@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Building2, ChevronRight, GraduationCap, Handshake, Users } from 'lucide-react'
-import { cva } from 'class-variance-authority'
 import { Link, NavLink, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
@@ -21,15 +20,6 @@ import {
   RecruiterSplit,
 } from './analytics/panels.jsx'
 import '../../styles/analytics.css'
-
-const segment = cva('rounded-lg px-3 py-1.5 text-sm font-semibold', {
-  variants: {
-    active: {
-      true: 'bg-[#00592D] text-white',
-      false: 'bg-transparent text-[#1E293B] hover:text-[#00592D]',
-    },
-  },
-})
 
 const TABS = [
   { to: '/inicio/administrador', label: 'General', end: true },
@@ -70,12 +60,7 @@ function AnalyticsTabs() {
           to={tab.to}
           end={tab.end}
           className={({ isActive }) =>
-            cn(
-              '-mb-px border-b-2 px-3 py-2 text-sm font-semibold no-underline',
-              isActive
-                ? 'border-[#00592D] text-[#00592D]'
-                : 'border-transparent text-[#64748B] hover:text-[#00592D]',
-            )
+            cn('analytics-tab', isActive && 'is-active')
           }
         >
           {tab.label}
@@ -97,14 +82,18 @@ function Crumb({ current }) {
   )
 }
 
-function KpiCard({ label, value, icon: Icon }) {
+function KpiCard({ label, value, icon: Icon, tone = 'green' }) {
   return (
-    <Card className="p-6">
-      <div className="flex items-start justify-between gap-3">
-        <p className="m-0 text-sm font-medium text-[#64748B]">{label}</p>
-        <Icon className="size-4 text-[#65A30D]" aria-hidden="true" />
+    <Card className="ui-card--pad">
+      <div className="kpi-card">
+        <span className={tone === 'gold' ? 'kpi-card__icon kpi-card__icon--gold' : 'kpi-card__icon'}>
+          <Icon aria-hidden="true" />
+        </span>
+        <div>
+          <p className="kpi-card__label">{label}</p>
+          <p className="kpi-card__value">{value}</p>
+        </div>
       </div>
-      <p className="m-0 mt-3 text-3xl font-semibold tabular-nums text-[#00592D]">{value}</p>
     </Card>
   )
 }
@@ -168,22 +157,20 @@ export function CharacterizationGroupPage() {
 
   return (
     <Shell wide nav={<AdminNav back />}>
-      <div className="analytics-root flex flex-col gap-4">
+      <div className="analytics-root">
         <AnalyticsTabs />
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <header className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <Crumb current={title} />
-            <h1 className="m-0 text-2xl font-semibold text-[#00592D]">
-              {academicStatus === 'egresado' ? 'Analítica de Egresados' : 'Analítica de Estudiantes'}
-            </h1>
+            <h1>{academicStatus === 'egresado' ? 'Analítica de Egresados' : 'Analítica de Estudiantes'}</h1>
           </div>
           {academicStatus === 'egresado' ? (
             <div className="flex flex-col items-start gap-1">
-              <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1" role="group" aria-label="Corte de egresados">
-                <button type="button" className={segment({ active: cut === 'mes' })} onClick={() => setCut('mes')}>
+              <div className="cut-toggle" role="group" aria-label="Corte de egresados">
+                <button type="button" className={cut === 'mes' ? 'is-active' : undefined} onClick={() => setCut('mes')}>
                   Mes en curso
                 </button>
-                <button type="button" className={segment({ active: cut === 'historico' })} onClick={() => setCut('historico')}>
+                <button type="button" className={cut === 'historico' ? 'is-active' : undefined} onClick={() => setCut('historico')}>
                   Histórico
                 </button>
               </div>
@@ -196,9 +183,9 @@ export function CharacterizationGroupPage() {
 
         {aspirants && academicStatus === 'estudiante' ? (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="analytics-grid analytics-grid--kpi">
               <KpiCard label="Total estudiantes" value={aspirants.total} icon={Users} />
-              <KpiCard label="Intereses en estudiantes" value={detail.interests.total} icon={Handshake} />
+              <KpiCard label="Intereses en estudiantes" value={detail.interests.total} icon={Handshake} tone="gold" />
             </div>
             <AspirantAnalytics aspirants={aspirants} />
           </>
@@ -206,13 +193,13 @@ export function CharacterizationGroupPage() {
 
         {aspirants && graduates ? (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="analytics-grid analytics-grid--kpi">
               <KpiCard
                 label={cut === 'mes' ? 'Registros del mes' : 'Registros históricos'}
                 value={cut === 'mes' ? graduates.registrations.month : accumulated}
                 icon={GraduationCap}
               />
-              <KpiCard label="Intereses en egresados" value={detail.interests.total} icon={Handshake} />
+              <KpiCard label="Intereses en egresados" value={detail.interests.total} icon={Handshake} tone="gold" />
             </div>
             {cut === 'mes' && graduates.registrations.month === 0 ? (
               <p className="m-0 text-sm text-[#64748B]">Sin registros en el mes en curso.</p>
@@ -230,7 +217,7 @@ export function CharacterizationGroupPage() {
               </ChartCard>
             ) : null}
             <GraduateCuts slice={slice} />
-            <h2 className="m-0 pt-2 text-base font-semibold text-[#00592D]">Perfil del egresado</h2>
+            <h2 className="pt-2">Perfil del egresado</h2>
             <AspirantAnalytics aspirants={aspirants} />
           </>
         ) : null}
@@ -246,18 +233,18 @@ export function CharacterizationRecruitersPage() {
 
   return (
     <Shell wide nav={<AdminNav back />}>
-      <div className="analytics-root flex flex-col gap-4">
+      <div className="analytics-root">
         <AnalyticsTabs />
         <header>
           <Crumb current="Reclutadores" />
-          <h1 className="m-0 text-2xl font-semibold text-[#00592D]">Analítica de Reclutadores</h1>
+          <h1>Analítica de Reclutadores</h1>
         </header>
         <StatusLine error={error} ready={Boolean(recruiters)} loading="Cargando la caracterización." />
         {recruiters ? (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="analytics-grid analytics-grid--kpi">
               <KpiCard label="Total reclutadores" value={recruiters.total} icon={Building2} />
-              <KpiCard label="Intereses registrados" value={detail.interests.total} icon={Handshake} />
+              <KpiCard label="Intereses registrados" value={detail.interests.total} icon={Handshake} tone="gold" />
             </div>
             <RecruiterAnalytics recruiters={recruiters} />
           </>
@@ -274,20 +261,18 @@ export function CharacterizationPage() {
 
   return (
     <Shell wide nav={<AdminNav />}>
-      <div className="analytics-root flex flex-col gap-4">
+      <div className="analytics-root">
         <AnalyticsTabs />
         <header>
-          <h1 className="m-0 text-2xl font-semibold text-[#00592D]">
-            Analítica General — Ingeniería de Sistemas (Ubaté)
-          </h1>
+          <h1>Analítica General — Ingeniería de Sistemas (Ubaté)</h1>
         </header>
         <StatusLine error={error} ready={Boolean(aspirants && recruiters)} loading="Cargando la caracterización." />
         {aspirants && recruiters ? (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="analytics-grid analytics-grid--3">
               <KpiCard label="Total aspirantes" value={aspirants.total} icon={Users} />
               <KpiCard label="Total reclutadores" value={recruiters.total} icon={Building2} />
-              <KpiCard label="Intereses registrados" value={detail.interests.total} icon={Handshake} />
+              <KpiCard label="Intereses registrados" value={detail.interests.total} icon={Handshake} tone="gold" />
             </div>
             <AcademicSplit items={academicItems(aspirants)} />
             <AspirantAnalytics aspirants={aspirants} />

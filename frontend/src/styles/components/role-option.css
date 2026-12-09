@@ -4,20 +4,48 @@
 }
 
 .role-option {
-  display: block;
-  padding: var(--space-5);
-  border: 1.5px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   text-decoration: none;
   color: inherit;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
-.role-option:hover {
-  border-color: var(--color-accent);
-  box-shadow: var(--shadow-soft);
-  transform: translateY(-2px);
+.role-option:hover,
+.role-option:focus-visible {
+  border-color: var(--color-forest);
+  background: rgba(0, 89, 45, 0.03);
+}
+
+.role-option__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 0.75rem;
+  border-radius: var(--radius-lg);
+  background: rgba(0, 89, 45, 0.1);
+  color: var(--color-forest);
+}
+
+.role-option__icon svg,
+.role-option__go {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.role-option__copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.role-option__go {
+  flex-shrink: 0;
+  color: var(--color-forest);
 }
 
 .role-option__title {

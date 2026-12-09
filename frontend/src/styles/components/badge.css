@@ -16,10 +16,20 @@
 
 .badge--warning {
   background: var(--color-warning-bg);
-  color: #8a3f12;
+  color: var(--color-amber);
+}
+
+.badge--gold {
+  background: var(--color-gold-soft);
+  color: #a16207;
 }
 
 .badge--success {
   background: var(--color-accent-soft);
-  color: var(--color-accent);
+  color: var(--color-forest);
+}
+
+.badge--danger {
+  background: rgba(220, 38, 38, 0.1);
+  color: var(--color-coral);
 }
