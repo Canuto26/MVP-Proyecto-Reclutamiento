@@ -1,0 +1,148 @@
+.recruiter-home {
+  display: grid;
+  gap: 1.25rem;
+  width: min(64rem, 100%);
+  margin-inline: auto;
+}
+
+.recruiter-home h1 {
+  margin: 0;
+  font-size: 1.85rem;
+}
+
+.recruiter-home__lead {
+  margin: 0.4rem 0 0;
+  max-width: 40rem;
+  color: var(--color-muted);
+}
+
+.recruiter-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #fcd34d;
+  border-radius: 0.75rem;
+  background: rgba(255, 251, 235, 0.9);
+}
+
+.recruiter-alert p {
+  margin: 0;
+  color: #92400e;
+  font-size: 0.92rem;
+}
+
+.recruiter-alert .btn {
+  flex: none;
+  min-height: 2.3rem;
+  padding: 0.4rem 0.85rem;
+  background: #ffffff;
+}
+
+.recruiter-kpis,
+.recruiter-actions {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.recruiter-kpi {
+  padding: 1.15rem 1.25rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  background: #ffffff;
+}
+
+.recruiter-kpi span {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.recruiter-kpi strong {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--color-ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.recruiter-action {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.35rem 1.25rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  background: #ffffff;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.recruiter-action:hover {
+  border-color: #00592d;
+  color: inherit;
+}
+
+.recruiter-action--featured {
+  border-color: rgba(0, 89, 45, 0.4);
+  background: rgba(0, 89, 45, 0.04);
+}
+
+.recruiter-action__icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.7rem;
+  background: rgba(0, 89, 45, 0.1);
+  color: #00592d;
+  flex: none;
+}
+
+.recruiter-action__icon svg,
+.recruiter-action__go svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.recruiter-action__copy {
+  min-width: 0;
+}
+
+.recruiter-action__copy h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 1.05rem;
+}
+
+.recruiter-action__copy p {
+  margin: 0.25rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.recruiter-action__go {
+  margin-left: auto;
+  color: #00592d;
+  flex: none;
+}
+
+@media (min-width: 720px) {
+  .recruiter-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .recruiter-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .recruiter-alert {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
