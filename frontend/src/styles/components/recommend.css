@@ -1,0 +1,238 @@
+.recommend {
+  display: flex;
+  flex-direction: column;
+  width: min(42rem, calc(100% - 2rem));
+  max-height: min(40rem, calc(100vh - 2.5rem));
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.85rem;
+  background: #ffffff;
+  box-shadow: var(--shadow-soft);
+}
+
+.recommend__head,
+.recommend__foot {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+.recommend__head {
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem 1.1rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.recommend__head h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.recommend__head h2 svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  color: #00592d;
+}
+
+.recommend__close {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.recommend__close:hover,
+.recommend__close:focus-visible {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.recommend__close svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.recommend__body {
+  display: grid;
+  gap: 0.85rem;
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem 1.15rem 1.1rem;
+}
+
+.recommend-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 0.65rem;
+  background: #f8fafc;
+  font-size: 0.78rem;
+}
+
+.recommend-context p {
+  margin: 0;
+  overflow: hidden;
+  color: #334155;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recommend-context span {
+  margin-right: 0.35rem;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.recommend-context a {
+  color: #00592d;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.recommend-context a:hover,
+.recommend-context a:focus-visible {
+  text-decoration: underline;
+}
+
+.recommend-ask {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.recommend-ask label {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.recommend-ask__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.recommend-ask__row .input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.recommend-ask__row .btn {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.92rem;
+}
+
+.recommend-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.recommend-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  background: #ffffff;
+}
+
+.recommend-card:hover {
+  border-color: rgba(0, 89, 45, 0.45);
+}
+
+.recommend-card__who {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.recommend-avatar {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #00592d;
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex: none;
+}
+
+.recommend-card__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.recommend-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.recommend-score,
+.recommend-verified {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.recommend-score {
+  background: #ecfdf5;
+  color: #00592d;
+}
+
+.recommend-verified {
+  background: #f8fafc;
+  color: #00592d;
+}
+
+.recommend-card p {
+  margin: 0.2rem 0 0;
+  color: #475569;
+  font-size: 0.86rem;
+}
+
+.recommend-card .btn {
+  min-height: 2.2rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.85rem;
+  flex: none;
+}
+
+.recommend-card .btn:hover {
+  border-color: rgba(0, 89, 45, 0.35);
+  background: #ecfdf5;
+  color: #00592d;
+}
+
+.recommend__foot {
+  justify-content: flex-end;
+  padding: 0.75rem 1.15rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.recommend__foot .btn {
+  min-height: 2.35rem;
+  padding: 0.4rem 0.9rem;
+}
