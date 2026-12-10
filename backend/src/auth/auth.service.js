@@ -158,33 +158,91 @@ export async function registerUser(body) {
       )
     }
 
-    const code = String(randomInt(0, 1000000)).padStart(6, '0')
-    await client.query(
-      `INSERT INTO email_confirmation_tokens (user_id, token_hash, expires_at)
-       VALUES ($1, $2, NOW() + INTERVAL '15 minutes')`,
-      [user.id, hashToken(code)],
-    )
+    const code = await insertConfirmationCode(client, user.id)
     await client.query('COMMIT')
-
-    let sent = false
-    try {
-      sent = await sendConfirmationCode(email, code)
-    } catch (error) {
-      console.error('[auth] no se pudo enviar el código:', error.message)
-    }
-
-    if (!sent && process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
-      console.log(`[auth] código de confirmación (solo local) para ${email}: ${code}`)
-    }
-
-    const payload = { message: REGISTER_MESSAGE, email }
-    if (!sent && process.env.NODE_ENV !== 'production') payload.confirmationCode = code
-    return payload
+    return await finishConfirmation(email, code)
   } catch (error) {
     await client.query('ROLLBACK')
     if (error.code === '23505') {
-      throw new AuthError(409, 'EMAIL_EXISTS', 'Ya existe una cuenta con ese correo.')
+      return resendPendingConfirmation(email, password)
     }
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
+async function insertConfirmationCode(client, userId) {
+  const code = String(randomInt(0, 1000000)).padStart(6, '0')
+  await client.query(
+    `UPDATE email_confirmation_tokens
+     SET used_at = NOW()
+     WHERE user_id = $1 AND used_at IS NULL`,
+    [userId],
+  )
+  await client.query(
+    `INSERT INTO email_confirmation_tokens (user_id, token_hash, expires_at)
+     VALUES ($1, $2, NOW() + INTERVAL '15 minutes')`,
+    [userId, hashToken(code)],
+  )
+  return code
+}
+
+async function finishConfirmation(email, code) {
+  let sent = false
+  try {
+    sent = await sendConfirmationCode(email, code)
+  } catch (error) {
+    console.error('[auth] no se pudo enviar el código:', error.message)
+  }
+
+  if (!sent && process.env.NODE_ENV === 'production') {
+    console.error('[auth] el código no salió. Revisa SMTP_HOST, SMTP_USER y SMTP_PASS en el servidor.')
+    throw new AuthError(
+      503,
+      'MAIL_NOT_SENT',
+      'No se pudo enviar el código de confirmación. Intenta de nuevo en unos minutos.',
+    )
+  }
+
+  if (!sent && process.env.NODE_ENV !== 'test') {
+    console.log(`[auth] código de confirmación (solo local) para ${email}: ${code}`)
+  }
+
+  const payload = { message: REGISTER_MESSAGE, email }
+  if (!sent) payload.confirmationCode = code
+  return payload
+}
+
+async function resendPendingConfirmation(email, password) {
+  const result = await pool.query(
+    `SELECT id, password_hash, email_confirmed, is_active
+     FROM users
+     WHERE email = $1`,
+    [email],
+  )
+  const user = result.rows[0]
+  if (!user || user.email_confirmed || user.is_active === false) {
+    throw new AuthError(409, 'EMAIL_EXISTS', 'Ya existe una cuenta con ese correo.')
+  }
+
+  const passwordOk = await bcrypt.compare(password, user.password_hash)
+  if (!passwordOk) {
+    throw new AuthError(
+      409,
+      'EMAIL_EXISTS',
+      'Ya existe una cuenta con ese correo. Si todavía no confirmaste el código, regístrate otra vez con la misma contraseña para recibir uno nuevo.',
+    )
+  }
+
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const code = await insertConfirmationCode(client, user.id)
+    await client.query('COMMIT')
+    return await finishConfirmation(email, code)
+  } catch (error) {
+    await client.query('ROLLBACK')
     throw error
   } finally {
     client.release()

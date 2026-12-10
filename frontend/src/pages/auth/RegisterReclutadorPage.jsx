@@ -78,7 +78,7 @@ export function RegisterReclutadorPage() {
       const nameDetail = error.details?.find((detail) => detail.field === 'reclutador.contactName')
       const passwordDetail = error.details?.find((detail) => detail.field === 'password')
       if (error.code === 'EMAIL_EXISTS') {
-        setErrors({ email: 'Ya existe una cuenta con ese correo.' })
+        setErrors({ email: error.message || 'Ya existe una cuenta con ese correo.' })
       } else if (nameDetail) {
         setErrors({ contactName: nameDetail.message })
       } else if (passwordDetail) {
