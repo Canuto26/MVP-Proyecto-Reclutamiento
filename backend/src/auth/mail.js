@@ -1,7 +1,40 @@
 import { setDefaultResultOrder } from 'node:dns'
 
+async function deliverWithBrevo(email, subject, text) {
+  const apiKey = String(process.env.BREVO_API_KEY || '').trim()
+  const sender = String(process.env.SMTP_FROM || '').trim()
+  if (!sender.includes('@')) {
+    throw new Error('SMTP_FROM tiene que ser el correo verificado en Brevo.')
+  }
+
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': apiKey,
+      accept: 'application/json',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      sender: { name: 'Apto', email: sender },
+      to: [{ email }],
+      subject,
+      textContent: text,
+    }),
+  })
+
+  if (!response.ok) {
+    const body = await response.text()
+    throw new Error(`Brevo respondió ${response.status}: ${body.slice(0, 180)}`)
+  }
+  return true
+}
+
 async function deliver(email, subject, text) {
   if (process.env.NODE_ENV === 'test') return false
+  if (String(process.env.BREVO_API_KEY || '').trim()) {
+    return deliverWithBrevo(email, subject, text)
+  }
+
   const host = String(process.env.SMTP_HOST || '').trim()
   if (!host) return false
 
