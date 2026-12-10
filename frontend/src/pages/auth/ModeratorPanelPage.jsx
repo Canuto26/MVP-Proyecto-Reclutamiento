@@ -117,6 +117,7 @@ export function ModeratorPanelPage() {
   const [verdicts, setVerdicts] = useState(EMPTY_VERDICTS)
   const [busy, setBusy] = useState(false)
   const [pdfUrl, setPdfUrl] = useState('')
+  const [pdfError, setPdfError] = useState('')
   const [tab, setTab] = useState('revision')
   const [query, setQuery] = useState('')
 
@@ -142,10 +143,13 @@ export function ModeratorPanelPage() {
   useEffect(() => {
     if (!review?.profile?.cv) {
       setPdfUrl('')
+      setPdfError('')
       return undefined
     }
     let active = true
     let objectUrl = ''
+    setPdfUrl('')
+    setPdfError('')
     const token = getToken()
     fetch(`${API_URL}/api/v1/moderador/revisiones/${review.id}/hoja-de-vida`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -159,7 +163,7 @@ export function ModeratorPanelPage() {
         if (active) setPdfUrl(objectUrl)
       })
       .catch(() => {
-        if (active) setPdfUrl('')
+        if (active) setPdfError('No se pudo abrir el PDF. Hay que volver a adjuntarlo.')
       })
     return () => {
       active = false
@@ -604,7 +608,9 @@ export function ModeratorPanelPage() {
                           </a>
                         </>
                       ) : (
-                        <span className="audit-missing">Abriendo el archivo…</span>
+                        <span className="audit-missing">
+                          {pdfError || 'Abriendo el archivo…'}
+                        </span>
                       )}
                     </div>
                     {pdfUrl ? (

@@ -9,6 +9,14 @@ export const CV_MAX_BYTES = 5 * 1024 * 1024
 export const CV_TEXT_MAX = 20000
 
 const CV_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../data/cv')
+let cvBytesReady = null
+
+function ensureCvBytes() {
+  cvBytesReady ??= pool.query(
+    'ALTER TABLE aspirant_profiles ADD COLUMN IF NOT EXISTS cv_bytes BYTEA',
+  )
+  return cvBytesReady
+}
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -64,6 +72,14 @@ export async function rememberCvText(profileId, storedName, currentText) {
 }
 
 async function readStored(row) {
+  await ensureCvBytes()
+  if (row.cv_bytes?.length) {
+    const body = Buffer.isBuffer(row.cv_bytes) ? row.cv_bytes : Buffer.from(row.cv_bytes)
+    return { fileName: row.cv_file_name || 'hoja-de-vida.pdf', body }
+  }
+  if (!row.cv_stored_name) {
+    throw new ProfileError(404, 'NOT_FOUND', 'No se encontró el recurso.')
+  }
   const target = path.join(CV_DIR, path.basename(row.cv_stored_name))
   try {
     const body = await readFile(target)
@@ -91,6 +107,7 @@ export async function saveAspirantCv(user, file) {
 
   const storedName = `${row.id}.pdf`
   const cvText = await extractCvText(file.buffer)
+  await ensureCvBytes()
   await mkdir(CV_DIR, { recursive: true })
   const target = path.join(CV_DIR, storedName)
   const temporary = `${target}.uploading`
@@ -109,11 +126,12 @@ export async function saveAspirantCv(user, file) {
          cv_stored_name = $3,
          cv_size_bytes = $4,
          cv_text = $5,
+         cv_bytes = $6,
          cv_uploaded_at = NOW(),
          updated_at = NOW()
      WHERE id = $1
      RETURNING cv_file_name, cv_size_bytes, cv_uploaded_at`,
-    [row.id, displayName(file.originalname), storedName, file.buffer.length, cvText],
+    [row.id, displayName(file.originalname), storedName, file.buffer.length, cvText, file.buffer],
   )
   return { cv: mapCv(updated.rows[0]) }
 }
@@ -137,8 +155,9 @@ export async function readProfileCv(profileId) {
   if (!UUID_RE.test(String(profileId || ''))) {
     throw new ProfileError(404, 'NOT_FOUND', 'No se encontró el recurso.')
   }
+  await ensureCvBytes()
   const result = await pool.query(
-    `SELECT cv_file_name, cv_stored_name
+    `SELECT cv_file_name, cv_stored_name, cv_bytes
      FROM aspirant_profiles
      WHERE id = $1`,
     [profileId],
@@ -151,8 +170,9 @@ export async function readProfileCv(profileId) {
 }
 
 export async function readAspirantCv(user) {
+  await ensureCvBytes()
   const result = await pool.query(
-    `SELECT cv_file_name, cv_stored_name
+    `SELECT cv_file_name, cv_stored_name, cv_bytes
      FROM aspirant_profiles
      WHERE user_id = $1`,
     [user.id],
@@ -168,9 +188,10 @@ export async function readCandidateCv(user, profileId) {
   if (!UUID_RE.test(String(profileId || ''))) {
     throw new ProfileError(404, 'NOT_FOUND', 'No se encontró el recurso.')
   }
+  await ensureCvBytes()
 
   const result = await pool.query(
-    `SELECT p.cv_file_name, p.cv_stored_name
+    `SELECT p.cv_file_name, p.cv_stored_name, p.cv_bytes
      FROM recruiter_profiles rp
      JOIN recruiter_interests i ON i.recruiter_profile_id = rp.id
      JOIN aspirant_profiles p ON p.id = i.aspirant_profile_id
