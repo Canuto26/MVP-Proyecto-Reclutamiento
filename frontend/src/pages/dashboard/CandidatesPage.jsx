@@ -343,16 +343,33 @@ export function CandidatesPage() {
                     </div>
                   </div>
                   <div className="explorer-card__score">
-                    {Number.isInteger(score) ? (
-                      <div className={`explorer-score explorer-score--${scoreTone(score)}`}>
-                        <strong>Índice {score}/100</strong>
-                        <div className="explorer-score__bar" aria-hidden="true">
-                          <span style={{ width: `${score}%` }} />
+                    <div className="explorer-tip">
+                      {Number.isInteger(score) ? (
+                        <div
+                          className={`explorer-score explorer-score--${scoreTone(score)}`}
+                          tabIndex={0}
+                          aria-describedby={`indice-${item.id}`}
+                        >
+                          <strong>Índice {score}/100</strong>
+                          <div className="explorer-score__bar" aria-hidden="true">
+                            <span style={{ width: `${score}%` }} />
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      <span className="explorer-score explorer-score--none">Sin índice</span>
-                    )}
+                      ) : (
+                        <span
+                          className="explorer-score explorer-score--none"
+                          tabIndex={0}
+                          aria-describedby={`indice-${item.id}`}
+                        >
+                          Sin índice
+                        </span>
+                      )}
+                      <p className="explorer-tip__bubble" role="tooltip" id={`indice-${item.id}`}>
+                        {Number.isInteger(score)
+                          ? 'Índice de compatibilidad. Compara la búsqueda guardada con las competencias, la experiencia, las certificaciones, la especialidad y la verificación de este perfil.'
+                          : 'Índice de compatibilidad. Guarda una búsqueda para comparar ese pedido con este perfil.'}
+                      </p>
+                    </div>
                     <Button
                       variant={item.kycStatus === 'verificado' ? 'primary' : 'secondary'}
                       to={`/candidatos/${item.id}`}
