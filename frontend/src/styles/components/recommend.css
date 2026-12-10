@@ -1,8 +1,8 @@
 .recommend {
   display: flex;
   flex-direction: column;
-  width: min(42rem, calc(100% - 2rem));
-  max-height: min(40rem, calc(100vh - 2.5rem));
+  width: min(60rem, calc(100vw - 2.5rem));
+  max-height: min(46rem, calc(100vh - 2rem));
   overflow: hidden;
   border: 1px solid #e2e8f0;
   border-radius: 0.85rem;
@@ -65,15 +65,18 @@
   display: grid;
   gap: 0.85rem;
   min-height: 0;
-  overflow: auto;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 1rem 1.15rem 1.1rem;
 }
 
 .recommend-context {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
+  min-width: 0;
   padding: 0.55rem 0.85rem;
   border: 1px solid rgba(226, 232, 240, 0.9);
   border-radius: 0.65rem;
@@ -82,11 +85,10 @@
 }
 
 .recommend-context p {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
-  overflow: hidden;
   color: #334155;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .recommend-context span {
@@ -105,6 +107,13 @@
 .recommend-context a:hover,
 .recommend-context a:focus-visible {
   text-decoration: underline;
+}
+
+.recommend-ask,
+.recommend-list,
+.recommend-card,
+.recommend-card__who > div {
+  min-width: 0;
 }
 
 .recommend-ask {
