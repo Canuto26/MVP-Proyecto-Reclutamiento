@@ -231,6 +231,41 @@ test('POST /auth/register correo duplicado → 409 EMAIL_EXISTS', async () => {
   assert.equal(again.data.error.code, 'EMAIL_EXISTS')
 })
 
+test('un correo sin confirmar recibe otro código con la misma contraseña', async () => {
+  const email = `pend.${stamp}@apto.test`
+  createdEmails.push(email)
+  const first = await request('/api/v1/auth/register', {
+    method: 'POST',
+    body: aspiranteBody(email),
+  })
+  assert.equal(first.status, 201)
+  assert.match(first.data.confirmationCode, /^\d{6}$/)
+
+  const otherPassword = await request('/api/v1/auth/register', {
+    method: 'POST',
+    body: { ...aspiranteBody(email), password: 'Otra!Clave#2026' },
+  })
+  assert.equal(otherPassword.status, 409)
+  assert.equal(otherPassword.data.error.code, 'EMAIL_EXISTS')
+
+  const again = await request('/api/v1/auth/register', {
+    method: 'POST',
+    body: aspiranteBody(email),
+  })
+  assert.equal(again.status, 201)
+  assert.match(again.data.confirmationCode, /^\d{6}$/)
+
+  const expired = await request('/api/v1/auth/email/confirm', {
+    method: 'POST',
+    body: { email, code: first.data.confirmationCode },
+  })
+  assert.equal(expired.status, 400)
+  assert.equal(expired.data.error.code, 'INVALID_CONFIRMATION_CODE')
+
+  const confirmed = await confirmRegistration(again)
+  assert.equal(confirmed.user.email, email)
+})
+
 test('el alta persiste hash bcrypt y perfil mínimo', async () => {
   const user = await pool.query(
     'SELECT id, password_hash, role FROM users WHERE email = $1',
