@@ -46,17 +46,18 @@
 
 .ficha-hero {
   display: grid;
-  align-items: start;
-  gap: 0.9rem 1.25rem;
-}
-
-.ficha-hero__who {
-  display: flex;
-  gap: 0.9rem;
-  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "avatar name"
+    "badges badges"
+    "copy copy";
+  align-items: center;
+  column-gap: 0.9rem;
+  row-gap: 0.35rem;
 }
 
 .ficha-avatar {
+  grid-area: avatar;
   display: grid;
   place-items: center;
   width: 3.25rem;
@@ -70,7 +71,10 @@
 }
 
 .ficha-hero h1 {
+  grid-area: name;
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 1.65rem;
 }
 
@@ -78,6 +82,11 @@
 .ficha-hero__meta,
 .ficha-hero__verified {
   margin: 0.2rem 0 0;
+}
+
+.ficha-hero__copy {
+  grid-area: copy;
+  min-width: 0;
 }
 
 .ficha-hero__headline {
@@ -91,10 +100,12 @@
 }
 
 .ficha-hero__badges {
+  grid-area: badges;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
+  min-width: 0;
 }
 
 .ficha-hero__badges .badge::before {
@@ -515,7 +526,14 @@
 
 @media (min-width: 720px) {
   .ficha-hero {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "avatar name badges"
+      "avatar copy copy";
+  }
+
+  .ficha-hero__badges {
+    justify-content: flex-end;
   }
 }
 

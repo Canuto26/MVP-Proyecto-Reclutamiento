@@ -206,17 +206,10 @@ export function CandidateDetailPage() {
           <div className="ficha__grid">
             <div className="ficha__main">
               <section className="ficha-card ficha-hero">
-                <div className="ficha-hero__who">
-                  <div className="ficha-avatar" aria-hidden="true">
-                    {initials(candidate?.fullName)}
-                  </div>
-                  <div>
-                    <h1>{candidate?.fullName}</h1>
-                    <p className="ficha-hero__headline">{candidate?.headline || 'Sin resumen aún.'}</p>
-                    {academicLine ? <p className="ficha-hero__meta">{academicLine}</p> : null}
-                    {verifiedLine ? <p className="ficha-hero__verified">{verifiedLine}</p> : null}
-                  </div>
+                <div className="ficha-avatar" aria-hidden="true">
+                  {initials(candidate?.fullName)}
                 </div>
+                <h1>{candidate?.fullName}</h1>
                 <div className="ficha-hero__badges">
                   <Badge variant={kycBadgeVariant(candidate?.kycStatus)}>
                     {kycBadgeLabel(candidate?.kycStatus)}
@@ -226,6 +219,11 @@ export function CandidateDetailPage() {
                       {availabilityLabel(candidate.availabilityStatus)}
                     </Badge>
                   ) : null}
+                </div>
+                <div className="ficha-hero__copy">
+                  <p className="ficha-hero__headline">{candidate?.headline || 'Sin resumen aún.'}</p>
+                  {academicLine ? <p className="ficha-hero__meta">{academicLine}</p> : null}
+                  {verifiedLine ? <p className="ficha-hero__verified">{verifiedLine}</p> : null}
                 </div>
               </section>
 

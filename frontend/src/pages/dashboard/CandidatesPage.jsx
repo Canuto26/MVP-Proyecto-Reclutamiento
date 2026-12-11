@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ShieldCheck } from 'lucide-react'
+import { ChevronDown, ShieldCheck } from 'lucide-react'
 import { Shell } from '../../components/layout/Shell.jsx'
 import { Badge } from '../../components/ui/Badge.jsx'
 import { Button } from '../../components/ui/Button.jsx'
@@ -96,6 +96,7 @@ export function CandidatesPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [recommendOpen, setRecommendOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [draft, setDraft] = useState(EMPTY_FILTERS)
   const [applied, setApplied] = useState(EMPTY_FILTERS)
   const [page, setPage] = useState(1)
@@ -142,6 +143,7 @@ export function CandidatesPage() {
     event.preventDefault()
     setPage(1)
     setApplied({ ...draft })
+    setFiltersOpen(false)
   }
 
   function handleClear() {
@@ -156,6 +158,7 @@ export function CandidatesPage() {
   const rangeFrom = payload.total ? (page - 1) * limit + 1 : 0
   const rangeTo = Math.min(page * limit, payload.total || 0)
   const filtersActive = hasFilters(draft) || hasFilters(applied)
+  const appliedCount = Object.values(applied).filter(Boolean).length
 
   return (
     <Shell
@@ -196,8 +199,23 @@ export function CandidatesPage() {
           </div>
         </div>
 
-        <form className="explorer-filters" aria-label="Filtros" onSubmit={handleApply}>
-          <h2>Filtros</h2>
+        <form
+          className={`explorer-filters${filtersOpen ? ' explorer-filters--open' : ''}`}
+          aria-label="Filtros"
+          onSubmit={handleApply}
+        >
+          <h2 className="explorer-filters__title">Filtros</h2>
+          <button
+            type="button"
+            className="explorer-filters__toggle"
+            aria-expanded={filtersOpen}
+            aria-controls="explorer-filter-panel"
+            onClick={() => setFiltersOpen((value) => !value)}
+          >
+            <span>Filtros{appliedCount ? ` · ${appliedCount}` : ''}</span>
+            <ChevronDown aria-hidden="true" />
+          </button>
+          <div id="explorer-filter-panel" className="explorer-filters__panel">
           <div className="explorer-filters__grid">
             <Field label="Especialidad" htmlFor="esp">
               <Select
@@ -275,6 +293,7 @@ export function CandidatesPage() {
             <Button type="submit" variant="primary">
               Aplicar
             </Button>
+          </div>
           </div>
         </form>
 
